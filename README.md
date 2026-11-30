@@ -80,4 +80,10 @@ python -m unittest discover -s website/tests
 ZKARMA_PROOF=real python -m pytest -q integration    # needs zkage built, see zk/README.md
 ```
 
+With the website and wallet running in PKI mode (ADOPTING_PKI.md section 3),
+[`scripts/live_retry_check.py`](scripts/live_retry_check.py) checks retries
+end to end: the wallet accepts only the website's genuine signed retry status,
+and the website refuses an order that already ran. Usage is at the top of the
+file.
+
 Each directory's README has more detail.
