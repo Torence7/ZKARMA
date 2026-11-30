@@ -53,7 +53,22 @@ from store import Store
 from validate import Refused, check_status, validate_challenge
 
 
+_VERIFIER = None
+
+
 def agent_identity(req) -> str | None:
+    from validate import _pki
+    global _VERIFIER
+    trust = _pki() if _VERIFIER is None else True
+    if trust is not None:
+        if _VERIFIER is None:
+            from integration.pki_adapters import RequestVerifier
+            _VERIFIER = RequestVerifier(trust, f"http://127.0.0.1:{PORT}")
+        return _VERIFIER.flask_identity(req)
+    return _stub_agent_identity(req)
+
+
+def _stub_agent_identity(req) -> str | None:
     """STUB, same as the website: dev mode takes the agent's key thumbprint
     from a header. Real agents will sign requests (Web Bot Auth)."""
     if DEV:

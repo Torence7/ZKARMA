@@ -33,19 +33,51 @@ malicious agent cannot reuse it elsewhere or pass it to another agent.
 ## Where everything is
 
 All the components are integrated on the **`prithvi`** branch: the client, ZK
-prover/verifier, PKI and safe agent are merged there, and their test suites
-pass together.
+prover/verifier, PKI, website and safe agent are merged there, and their test
+suites pass together.
 
-| Directory              | What it is |
+| Path                   | What it is |
 |------------------------|------------|
 | [`client/`](client/)   | The user's trusted wallet: shows each operation for consent and produces the proof |
-| [`website/`](website/) | Demo shop: public catalog, challenges for age-restricted checkout, proof verification |
+| [`website/`](website/) | Demo shop: public catalog, signed challenges for age-restricted checkout, signed retry status, proof verification, optional entry check |
 | [`agent/`](agent/)     | The safe agent: an LLM shopper that relays challenges and proofs without ever seeing them |
-| [`pki/`](pki/)         | Test public key infrastructure: DMV issuer, website and agent certificates and keys |
+| [`pki/`](pki/)         | Test public key infrastructure: root and CAs, DMV, website and agent certificates, and test mDLs (ISO 18013-5) issued by the DMV |
 | [`zk/`](zk/)           | `zkage`, a CLI around Google's Longfellow ZK that proves and verifies mDL age claims |
-| [`spec/`](spec/)       | Proposed shared message formats and test vectors (not yet used by the website) |
+| [`spec/`](spec/)       | Shared message formats (operation, challenge, transcript, retry status) and test vectors |
+| [`integration/`](integration/) | Adapters that connect the PKI and mDLs to the other modules, plus end-to-end and attack tests |
+| [`ADOPTING_PKI.md`](ADOPTING_PKI.md) | How to run the whole system with the PKI and real proofs |
 
-Each directory has its own README with setup and test instructions, except
-`website/`, which is run as part of the agent's setup. To run the whole system
-(website, wallet and agent in three terminals), start with
-[agent/README.md](agent/README.md).
+## Two ways to run it
+
+- **Dev mode** (`ZKARMA_DEV=1`): no PKI. Agents identify themselves with a
+  header, challenges are unsigned and the proof is the placeholder `dev-proof`.
+  Start with [agent/README.md](agent/README.md).
+- **PKI mode with real proofs**: the website signs its challenges and retry
+  status, the agent signs every request with its certificate, and the wallet
+  proves with Longfellow from a DMV-issued test mDL. Follow sections 2 and 3 of
+  [ADOPTING_PKI.md](ADOPTING_PKI.md). On this branch the merge and
+  `integration/main_hooks.patch` from section 1 are already applied, so skip
+  that section.
+
+Each hook for PKI mode does nothing unless its environment variable is set, so
+dev mode keeps working as before.
+
+**Known gap:** the agent doesn't yet pass the website's signed retry status on
+to the wallet, so in PKI mode the wallet refuses an agent's retry after an
+earlier approval (`status_required`). A first attempt is not affected. A fix is
+pending in `agent/`.
+
+## Tests
+
+From the repository root, in a virtual environment with every
+`requirements.txt` installed:
+
+```bash
+(cd client && python -m pytest -q)
+python -m pytest -q agent                            # from the root: agent/http.py shadows the stdlib otherwise
+(cd pki && python -m pytest -q)
+python -m unittest discover -s website/tests
+ZKARMA_PROOF=real python -m pytest -q integration    # needs zkage built, see zk/README.md
+```
+
+Each directory's README has more detail.

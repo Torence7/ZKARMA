@@ -11,3 +11,6 @@ zk/*.bin
 .env
 .env.*
 !.env.example
+zk/target
+zk/*.bin
+.DS_Store

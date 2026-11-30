@@ -25,7 +25,17 @@ def main():
         parser.error("Choose --item or --task")
     try:
         site = args.site or input("Website [http://localhost:5050]: ").strip() or "http://localhost:5050"
-        agent = SafeAgent(site, args.wallet, args.agent, approval_timeout=args.approval_timeout,
+        http = None
+        if os.environ.get("ZKARMA_AGENT_KEY"):          # PKI hook: sign every request
+            import sys
+            from pathlib import Path
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pki"))
+            from integration.pki_adapters import AgentRequestSigner, SignedTransport
+            from zkarma_pki import load_cert, load_private_key
+            from .http import JsonHTTP
+            http = SignedTransport(AgentRequestSigner(load_private_key(os.environ["ZKARMA_AGENT_KEY"]),
+                                                      load_cert(os.environ["ZKARMA_AGENT_CERT"])), JsonHTTP())
+        agent = SafeAgent(site, args.wallet, args.agent, http=http, approval_timeout=args.approval_timeout,
                           max_refreshes=args.max_refreshes, max_total_cents=args.max_total_cents)
         products = agent.browse_products()
         if args.item:
