@@ -1,5 +1,13 @@
+*.pdf
+*.tex
 .venv/
 pki_out/
 __pycache__/
 .pytest_cache/
 *.pyc
+*.egg-info/
+zk/target/
+zk/*.bin
+.env
+.env.*
+!.env.example

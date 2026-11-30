@@ -1,49 +1,25 @@
-r"""ZKARMA website (the relying party).
+"""ZKARMA shop: public catalog, age authorization at restricted checkout only.
 
-An age-restricted shop with two age checks. Both are "operations" and go
-through the same redeem checks.
-  1. Entering the site. One proof gets the agent a 30-minute session.
-  2. Each purchase. Every order needs its own proof, tied to that exact order.
+Run: ZKARMA_DEV=1 python website/app.py
+The dev identity header and literal dev-proof are workflow stubs, not security.
+See agent/README.md for setup and the complete website/wallet/agent workflow.
 
-Proofs are checked with Longfellow (proofs.py).
+Optional entry check, off by default and not used in the demo:
+  ZKARMA_ENTRY_CHECK=1 ZKARMA_DEV=1 python website/app.py
+With it on, the whole shop is age gated. The agent proves its age once at
+POST /enter and gets a 30 minute session token, which it sends as
+"Authorization: ZKARMA <token>" on /products and /checkout. Restricted items
+still need their own proof at checkout.
 
-Run:
-    pip install -r website/requirements.txt
-    ZKARMA_DEV=1 python website/app.py
+PKI mode (Kaustubh's pki/): real agent signatures, signed challenges and the
+DMV key from its certificate (website/site_pki.py). One-time setup:
+  pip install -r website/requirements.txt
+  cd pki && python -m zkarma_pki.cli init pki_out
+  python -m zkarma_pki.cli issue pki_out website http://localhost:5050 && cd ..
+Run: ZKARMA_PKI_DIR=pki/pki_out python website/app.py
+(add ZKARMA_DEV=1 to also allow the dev header and dev-proof)
 
-Test:
-    python website/tests/test_flow.py          # dev mode, needs only Flask
-    python website/tests/test_real_proofs.py   # real proofs, needs the setup below
-
-One-time setup for real proofs (the fake "dev-proof" works without it):
-    cargo build --release --manifest-path zk/Cargo.toml
-    zk/target/release/zkage circuits --out zk/circuits-1attr.bin
-    # and put the test DMV's public key at trust/issuer_pub.json
-
-Try it. Dev mode fakes the agent's signature with a header and accepts the
-fake proof "dev-proof".
-    A='X-Dev-Agent-Thumbprint: test-agent'
-    J='Content-Type: application/json'
-
-    # 1. Ask to enter -> 401 with a challenge
-    curl -s -X POST localhost:5050/enter -H "$A"
-
-    # 2. Redeem it -> a session token
-    curl -s -X POST localhost:5050/redeem -H "$A" -H "$J" \
-         -d '{"nonce": "<nonce>", "proof": "dev-proof"}'
-
-    # 3. Browse with the session
-    S='Authorization: ZKARMA <session_token>'
-    curl -s localhost:5050/products -H "$A" -H "$S"
-
-    # 4. Start a purchase -> 401 with a new challenge for this order
-    curl -s -X POST localhost:5050/checkout -H "$A" -H "$S" -H "$J" \
-         -d '{"item_id": "wine-001", "quantity": 1}'
-
-    # 5. Redeem it the same way as step 2 -> order placed
-
-    # 6. Get a fresh nonce for an operation (a retry)
-    curl -s -X POST localhost:5050/operations/<op_id>/challenge -H "$A"
+Test: python -m unittest discover -s website/tests -v
 """
 from __future__ import annotations
 
@@ -67,32 +43,38 @@ ORIGIN = os.environ.get("ZKARMA_ORIGIN", "http://localhost:5050")
 PORT = int(os.environ.get("ZKARMA_PORT", "5050"))
 CLAIM = "age_over_18"
 NONCE_TTL_S = 120        # how long a challenge stays valid
-SESSION_TTL_S = 30 * 60  # how long one entry proof lets the agent browse
 MAX_QUANTITY = 10
 # Dev mode fakes the agent signature with a header and also accepts the fake
 # proof "dev-proof".
 DEV = os.environ.get("ZKARMA_DEV") == "1"
+# Optional entry check: one age proof to get into the shop at all, like an
+# age-gated site. Off by default, and the demo doesn't use it.
+ENTRY_CHECK = os.environ.get("ZKARMA_ENTRY_CHECK") == "1"
+SESSION_TTL_S = 30 * 60  # how long one entry check lasts
+# Kaustubh's PKI, on when ZKARMA_PKI_DIR is set. It checks agent signatures,
+# signs challenges and gives the DMV key. Off means the stubs (dev header,
+# unsigned challenges, trust/issuer_pub.json).
+SITE_PKI = None
+if os.environ.get("ZKARMA_PKI_DIR"):
+    from site_pki import SitePKI  # needs cryptography (website/requirements.txt)
+    SITE_PKI = SitePKI(os.environ["ZKARMA_PKI_DIR"], ORIGIN)
 
-# Everything here needs an age check. Prices are integer cents so the
-# canonical JSON never contains floats.
+# The website owns restriction policy and prices. Amounts are integer cents.
 CATALOG = {
-    "wine-001": {"name": "Red wine, 750 ml", "price_cents": 1999},
-    "vape-001": {"name": "Vape starter kit", "price_cents": 2499},
+    "wine-001": {"name": "Red wine, 750 ml", "price_cents": 1999, "age_restricted": True},
+    "water-001": {"name": "Sparkling water, 750 ml", "price_cents": 299, "age_restricted": False},
+    "vape-001": {"name": "Vape starter kit", "price_cents": 2499, "age_restricted": True},
 }
 
 app = Flask(__name__)
 # All in memory for now, so a restart forgets everything.
 OPERATIONS: dict[str, dict] = {}  # op_id -> {"operation": {...}, "agent_jkt": str, "status": str}
 NONCES: dict[str, dict] = {}      # nonce (hex) -> {"op_id": str, "now": str, "expires_at": float}
-SESSIONS: dict[str, dict] = {}    # token -> {"agent_jkt": str, "expires_at": float}
 CONSUMED: set[str] = set()        # op_ids that already ran
+SESSIONS: dict[str, dict] = {}    # entry check only: token -> {"agent_jkt": str, "expires_at": float}
 _lock = threading.Lock()
 
 
-# ----------------------------------------------------------------------------
-# Shared spec. The wallet must build exactly the same bytes.
-# TODO: move into spec/ once the group agrees on the formats.
-# ----------------------------------------------------------------------------
 def operation_hash(operation: dict) -> bytes:
     """SHA-256 of the operation as canonical JSON (sorted keys, no spaces).
     Stand-in for RFC 8785, which gives the same bytes for what an operation
@@ -109,9 +91,17 @@ def build_transcript(origin: str, nonce: bytes, agent_jkt: str, op_hash: bytes) 
 
 
 # ----------------------------------------------------------------------------
-# Stubs. 
+# Agent identity and the ledger
 # ----------------------------------------------------------------------------
 def verify_agent_signature(req) -> str | None:
+    """The agent's key thumbprint (agent_jkt), or None. With the PKI on, the
+    agent signs every request (ZKARMA-Agent-Signature header). Dev mode also
+    takes the X-Dev-Agent-Thumbprint header instead."""
+    token = req.headers.get("ZKARMA-Agent-Signature")
+    if SITE_PKI and token:  # a bad signature never falls back to the dev header
+        path = req.path + (f"?{req.query_string.decode()}" if req.query_string else "")
+        agent_jkt, g.auth_error = SITE_PKI.agent(req.method, path, req.get_data(cache=True), token)
+        return agent_jkt
     if DEV:
         return req.headers.get("X-Dev-Agent-Thumbprint") or None
     return None
@@ -124,22 +114,6 @@ def consume(op_id: str) -> bool:
             return False
         CONSUMED.add(op_id)
         return True
-
-
-def issue_session(agent_jkt: str, ttl_s: int) -> str:
-    """A session token tied to the agent's key, so a stolen token is useless"""
-    token = secrets.token_urlsafe(32)
-    SESSIONS[token] = {"agent_jkt": agent_jkt, "expires_at": time.time() + ttl_s}
-    return token
-
-
-def session_agent(req) -> str | None:
-    """The agent a live session token was issued to, or None."""
-    scheme, _, token = req.headers.get("Authorization", "").partition(" ")
-    session = SESSIONS.get(token) if scheme == "ZKARMA" else None
-    if session is None or session["expires_at"] < time.time():
-        return None
-    return session["agent_jkt"]
 
 
 # ----------------------------------------------------------------------------
@@ -162,14 +136,15 @@ def new_operation(action: str, **details) -> dict:
 
 
 def challenge(record: dict):
-    """A 401 with a fresh nonce for this operation."""
+    """A 401 with a fresh nonce for this operation. With the PKI on, the site
+    signs it, so the wallet knows the agent didn't change it."""
     operation = record["operation"]
     nonce = secrets.token_bytes(32).hex()
     # The proof must show the ID is valid at this exact time, so the wallet
     # proves for it and the site verifies with it.
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     NONCES[nonce] = {"op_id": operation["op_id"], "now": now, "expires_at": time.time() + NONCE_TTL_S}
-    body = jsonify(error="age_check_required", challenge={
+    ch = {
         "op_id": operation["op_id"],
         "operation": operation,
         "operation_hash": operation_hash(operation).hex(),
@@ -179,7 +154,10 @@ def challenge(record: dict):
         "claim": CLAIM,
         "expires_in": NONCE_TTL_S,
         "redeem": "/redeem",
-    })
+    }
+    if SITE_PKI:
+        ch["signature"] = SITE_PKI.sign_message(ch)
+    body = jsonify(error="age_check_required", challenge=ch)
     return body, 401, {"WWW-Authenticate": f'ZKARMA realm="{operation["action"]}"'}
 
 
@@ -188,39 +166,49 @@ def challenge(record: dict):
 # ----------------------------------------------------------------------------
 @app.before_request
 def gate():
-    """Runs before every route. Every request except /health must be signed by
-    an agent, and /products and /checkout also need a session from /enter."""
-    if request.endpoint == "health":
+    """Browsing is public; operations still require the agent's identity.
+    With ENTRY_CHECK on, /products and /checkout also need an entry session."""
+    endpoint = request.endpoint
+    if endpoint == "enter" and not ENTRY_CHECK:
+        return reject("not_found", 404)  # /enter only exists with the entry check on
+    public = ("health",) if ENTRY_CHECK else ("health", "products")
+    if endpoint is None or endpoint in public:
         return None
     g.agent_jkt = verify_agent_signature(request)
     if not g.agent_jkt:
-        return reject("bad_signature", 401)
-    if request.endpoint in ("products", "checkout") and session_agent(request) != g.agent_jkt:
-        return (jsonify(error="entry_required", enter="/enter"), 401,
-                {"WWW-Authenticate": 'ZKARMA realm="site"'})
+        return jsonify(error="bad_signature", reason=g.get("auth_error") or "missing"), 401
+    if ENTRY_CHECK and endpoint in ("products", "checkout"):
+        # Needs a live session token from /enter, issued to this same agent.
+        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+        session = SESSIONS.get(token) if scheme == "ZKARMA" else None
+        if (session is None or session["agent_jkt"] != g.agent_jkt
+                or session["expires_at"] < time.time()):
+            return (jsonify(error="entry_required", enter="/enter"), 401,
+                    {"WWW-Authenticate": 'ZKARMA realm="site"'})
     return None
 
 
 @app.get("/health")
 def health():
-    return jsonify(ok=True, origin=ORIGIN, dev=DEV)
-
-
-@app.post("/enter")
-def enter():
-    """Start the entry check. One proof gets this agent a session."""
-    return challenge(new_operation("enter", duration_s=SESSION_TTL_S))
+    return jsonify(ok=True, origin=ORIGIN, dev=DEV, entry_check=ENTRY_CHECK, pki=SITE_PKI is not None)
 
 
 @app.get("/products")
 def products():
-    """A page behind the entry check."""
-    return jsonify(products=[{"item_id": item_id, **item} for item_id, item in CATALOG.items()])
+    """Public catalog, including the website's restriction policy."""
+    return jsonify(products=[{"item_id": item_id, "currency": "USD", **item}
+                             for item_id, item in CATALOG.items()], max_quantity=MAX_QUANTITY)
+
+
+@app.post("/enter")
+def enter():
+    """The entry check (ENTRY_CHECK on only). One proof gets this agent a session."""
+    return challenge(new_operation("enter", duration_s=SESSION_TTL_S))
 
 
 @app.post("/checkout")
 def checkout():
-    """Start a purchase. Needs a session, plus its own proof for this exact order."""
+    """Restricted items need a proof; unrestricted orders complete immediately."""
     body = request.get_json(silent=True)
     body = body if isinstance(body, dict) else {}
     item_id, quantity = body.get("item_id"), body.get("quantity")
@@ -230,9 +218,14 @@ def checkout():
         return reject("bad_request", 400)
     # The site sets the name and price. The agent only picks the item and quantity.
     item = CATALOG[item_id]
-    return challenge(new_operation(
+    record = new_operation(
         "checkout", item_id=item_id, item_name=item["name"], quantity=quantity,
-        amount_cents=item["price_cents"] * quantity, currency="USD"))
+        amount_cents=item["price_cents"] * quantity, currency="USD")
+    if item["age_restricted"]:
+        return challenge(record)
+    consume(record["operation"]["op_id"])
+    record["status"] = "placed"
+    return jsonify(status="placed", op_id=record["operation"]["op_id"])
 
 
 @app.post("/redeem")
@@ -266,9 +259,17 @@ def redeem():
 
     # 5. Check the zero-knowledge proof against the rebuilt transcript and the
     #    challenge's time, with Longfellow. Dev mode also accepts "dev-proof".
-    dev_pass = DEV and body["proof"] == "dev-proof"
-    if not dev_pass and not proofs.verify(body["proof"], transcript, entry["now"]):
-        return reject("proof_invalid")
+    if not (DEV and body["proof"] == "dev-proof"):
+        if SITE_PKI:
+            # The DMV key comes from its PKI certificate, so a revoked DMV is refused.
+            issuer, why = SITE_PKI.dmv_key()
+            if why:
+                return jsonify(error="issuer_untrusted", reason=why), 403
+            ok = proofs.verify(body["proof"], transcript, entry["now"], issuer)
+        else:
+            ok = proofs.verify(body["proof"], transcript, entry["now"])  # trust/issuer_pub.json
+        if not ok:
+            return reject("proof_invalid")
 
     # 6. Consume the operation itself, so a fresh proof for it is still refused.
     if not consume(operation["op_id"]):
@@ -276,9 +277,11 @@ def redeem():
 
     # 7. Do the action.
     if operation["action"] == "enter":
+        # A session token tied to this agent's key, so a stolen token is useless.
+        token, expires_in = secrets.token_urlsafe(32), operation["duration_s"]
+        SESSIONS[token] = {"agent_jkt": agent_jkt, "expires_at": time.time() + expires_in}
         record["status"] = "entered"
-        token = issue_session(agent_jkt, operation["duration_s"])
-        return jsonify(status="entered", session_token=token, expires_in=operation["duration_s"])
+        return jsonify(status="entered", session_token=token, expires_in=expires_in)
     record["status"] = "placed"  # a real shop would charge and ship here
     return jsonify(status="placed", op_id=operation["op_id"])
 
@@ -291,7 +294,14 @@ def rechallenge(op_id: str):
     record = OPERATIONS.get(op_id)
     if record is None or record["agent_jkt"] != g.agent_jkt:
         return reject("unknown_operation", 404)
-    return challenge(record)
+    # What the site says about the operation, so the wallet can show the user
+    # whether it already ran before a retry (spec/README.md, section 3).
+    status = {"v": "zkarma-status-1", "site": ORIGIN, "op_id": op_id, "status": record["status"],
+              "consumed": op_id in CONSUMED, "issued_at": int(time.time())}
+    if SITE_PKI:
+        status["signature"] = SITE_PKI.sign_message(status)
+    body, code, headers = challenge(record)
+    return jsonify(body.get_json() | {"status": status}), code, headers
 
 
 if __name__ == "__main__":
