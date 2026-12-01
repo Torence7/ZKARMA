@@ -19,11 +19,15 @@ for directory in (ROOT, ROOT / "pki", ROOT / "client"):
 
 from agent.http import JsonHTTP, TransportError
 from agent.runtime import SafeAgent
+from adversarial.attacks import submit_concurrently
 from integration.pki_adapters import AgentRequestSigner, SignedTransport, jwk_thumbprint
 from store import Store
 from zkarma_pki import PKI, Role
 from zkarma_pki.mdl import MdlIssuer
 import zkage
+
+
+CONCURRENT_REDEMPTIONS = 20
 
 
 def free_port():
@@ -42,12 +46,14 @@ def baseline(tmp_path):
     pki = PKI.create(tmp_path / "pki")
     pki.issue(Role.WEBSITE, site)
     cert, key = pki.issue(Role.AGENT, "safe-agent")
+    second_cert, second_key = pki.issue(Role.AGENT, "second-agent")
     mdl_path = tmp_path / "mdl.json"
     MdlIssuer.from_pki(pki).issue_to_new_device().save(mdl_path)
     jkt = jwk_thumbprint(cert.public_key())
     state = tmp_path / "wallet.json"
     store = Store(state)
     store.pair_agent(jkt, "Safe agent")
+    store.pair_agent(jwk_thumbprint(second_cert.public_key()), "Second agent")
     store.allow_origin(site)
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("ZKARMA_", "ZKAGE_", "DEEPSEEK_"))}
@@ -88,8 +94,11 @@ def baseline(tmp_path):
                      "ZKARMA_AGENT_KEY": str(pki.base / "issued/agent/safe-agent/key.pem"),
                      "ZKARMA_AGENT_CERT": str(pki.base / "issued/agent/safe-agent/cert.pem")}
         transport = SignedTransport(AgentRequestSigner(key, cert), JsonHTTP(timeout=60))
+        second_transport = SignedTransport(AgentRequestSigner(second_key, second_cert),
+                                           JsonHTTP(timeout=60))
         yield {"site": site, "wallet": wallet, "process": wp, "state": state,
-               "env": agent_env, "transport": transport, "jkt": jkt, "logs": tmp_path}
+               "env": agent_env, "transport": transport, "second_transport": second_transport,
+               "jkt": jkt, "logs": tmp_path}
     finally:
         for proc in reversed(processes):
             proc.terminate()
@@ -115,6 +124,59 @@ def cli(baseline, item, expected):
         cwd=ROOT, env=baseline["env"], capture_output=True, text=True, timeout=45)
     assert result.returncode == expected, result.stdout + result.stderr
     return result.stdout
+
+
+def checkout_challenge(baseline, transport):
+    code, body = transport.request("POST", baseline["site"] + "/checkout",
+                                   {"item_id": "wine-001", "quantity": 1})
+    assert (code, body.get("error")) == (401, "age_check_required"), body
+    return body
+
+
+def refresh_challenge(baseline, transport, op_id, *, consumed=False):
+    code, body = transport.request("POST", baseline["site"] + f"/operations/{op_id}/challenge")
+    assert (code, body.get("error")) == (401, "age_check_required"), body
+    status = body["status"]
+    assert status["signature"] and status["op_id"] == body["challenge"]["op_id"] == op_id
+    assert status["consumed"] is consumed
+    assert status["status"] == ("placed" if consumed else "pending")
+    return body
+
+
+def approve_checkout(baseline, transport, challenge_response):
+    challenge = challenge_response["challenge"]
+    request = {"challenge": challenge}
+    if "status" in challenge_response:
+        request["status"] = challenge_response["status"]
+    code, body = transport.request("POST", baseline["wallet"] + "/authorize", request)
+    assert (code, body.get("status")) == (202, "pending"), body
+    consent(baseline, "y")
+
+    poll_url = baseline["wallet"] + "/authorize/" + body["request_id"]
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        code, body = transport.request("GET", poll_url)
+        assert code == 200, body
+        if body["status"] != "pending":
+            assert body["status"] == "approved", body
+            assert body["op_id"] == challenge["op_id"] and body["nonce"] == challenge["nonce"]
+            assert body["metrics"]["proof_bytes"] > 1000
+            return {"nonce": body["nonce"], "proof": body["proof"]}
+        time.sleep(0.05)
+    pytest.fail("Wallet did not return a proof within 30 seconds")
+
+
+def assert_single_checkout(baseline, approvals, op_id, rejection):
+    transport = baseline["transport"]
+    url = baseline["site"] + "/redeem"
+    # Each redemption has a fresh HTTP signature, so the site exercises its
+    # checkout replay protection even when every redemption body is identical.
+    results = submit_concurrently(lambda approval: transport.request("POST", url, approval),
+                                  approvals)
+    expected_order = (200, {"status": "placed", "op_id": op_id})
+    assert results.count(expected_order) == 1, results
+    assert all(result == expected_order or result == rejection for result in results), results
+    refresh_challenge(baseline, transport, op_id, consumed=True)
 
 
 def test_real_cli_approval_and_unrestricted_checkout(baseline):
@@ -168,3 +230,48 @@ def test_placeholder_and_unsigned_requests_rejected(baseline):
     code, body = transport.request("POST", site + "/redeem",
                                    {"nonce": body["challenge"]["nonce"], "proof": "dev-proof"})
     assert code == 403 and body["error"] == "proof_invalid"
+
+
+def test_colluding_agents_exchange_proofs(baseline):
+    first, second = baseline["transport"], baseline["second_transport"]
+    first_challenge = checkout_challenge(baseline, first)
+    second_challenge = checkout_challenge(baseline, second)
+    first_id = first_challenge["challenge"]["op_id"]
+    second_id = second_challenge["challenge"]["op_id"]
+    assert first_id != second_id
+    first_approval = approve_checkout(baseline, first, first_challenge)
+    second_approval = approve_checkout(baseline, second, second_challenge)
+
+    url = baseline["site"] + "/redeem"
+    assert first.request("POST", url, second_approval) == (403, {"error": "wrong_agent"})
+    assert second.request("POST", url, first_approval) == (403, {"error": "wrong_agent"})
+
+    # Confirm both operations are pending before either agent redeems its own
+    # fresh, independently approved checkout challenge.
+    controls = [(first, first_id, refresh_challenge(baseline, first, first_id)),
+                (second, second_id, refresh_challenge(baseline, second, second_id))]
+    for transport, op_id, challenge in controls:
+        approval = approve_checkout(baseline, transport, challenge)
+        assert transport.request("POST", url, approval) == (200, {"status": "placed", "op_id": op_id})
+
+
+def test_concurrent_exact_replay(baseline):
+    transport = baseline["transport"]
+    challenge = checkout_challenge(baseline, transport)
+    op_id = challenge["challenge"]["op_id"]
+    approval = approve_checkout(baseline, transport, challenge)
+    assert_single_checkout(baseline, [approval] * CONCURRENT_REDEMPTIONS, op_id,
+                           (403, {"error": "nonce_invalid_or_used"}))
+
+
+def test_concurrent_semantic_replay(baseline):
+    transport = baseline["transport"]
+    challenge = checkout_challenge(baseline, transport)
+    op_id = challenge["challenge"]["op_id"]
+    approvals = [approve_checkout(baseline, transport, challenge)]
+    for _ in range(CONCURRENT_REDEMPTIONS - 1):
+        fresh = refresh_challenge(baseline, transport, op_id)
+        approvals.append(approve_checkout(baseline, transport, fresh))
+    assert len({approval["nonce"] for approval in approvals}) == CONCURRENT_REDEMPTIONS
+    assert len({approval["proof"] for approval in approvals}) == CONCURRENT_REDEMPTIONS
+    assert_single_checkout(baseline, approvals, op_id, (409, {"error": "already_consumed"}))

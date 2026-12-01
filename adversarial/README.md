@@ -11,6 +11,9 @@ this simulation. It is not a security proof, exhaustive attack coverage, or
 evidence that the actual website is secure. The suite complements the project's
 formal analysis and future integration tests.
 
+Run [collusion and concurrent replay with the real participants](../REAL_PROOF_BASELINE.md#run-individual-adversarial-cases)
+using the real-proof integration tests.
+
 ## Run
 
 From the repository root, using Python 3.10 or later:
@@ -111,8 +114,8 @@ A second purchase with `order_ref=task-43` succeeds only after the trusted harne
 models a separate user approval. Identical item/quantity alone is not a replay.
 This models the current implementation's action identity; it does not solve the
 general problem of recognizing semantically equivalent natural-language tasks.
-The real website currently uses a different, `op_id`-based representation and
-will need its own integration tests later.
+The real website's concurrent replay test uses its `op_id` to identify the
+operation across fresh challenges.
 
 ## Reading results
 

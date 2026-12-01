@@ -4,8 +4,8 @@ The `malicious-agents` branch combines `main` (`de5e300`) and
 `pki-integration` (`fa9a355`). The wallet/Longfellow implementation from
 `prithvi` is already in main; its later `28bea3a` change is documentation.
 The PKI hooks are integrated here: **do not reapply `integration/main_hooks.patch`.**
-The existing mock adversarial suite is retained; new malicious-agent behavior
-is a separate next step.
+The mock adversarial suite and the real-proof integration tests are both
+available on this branch.
 
 ## What runs
 
@@ -117,5 +117,16 @@ Other integration tests cover wrong-challenge proofs and untrusted issuers.
 The optional ISO conformance cross-check requires `pymdoccbor`; its skip is
 independent of the real Longfellow tests.
 
-The old `tests/test_adversarial.py` uses mock parties. Its results alone do not
-demonstrate attacks against this real-proof baseline.
+## Run individual adversarial cases
+
+These tests use the real wallet and website processes, certified test agent
+identities, and Longfellow proofs from the wallet's test mDL. Each test starts
+its own processes and uses the wallet's terminal approval flow.
+
+```sh
+python -m pytest -q integration/test_real_baseline.py::test_colluding_agents_exchange_proofs
+python -m pytest -q integration/test_real_baseline.py::test_concurrent_exact_replay
+python -m pytest -q integration/test_real_baseline.py::test_concurrent_semantic_replay
+```
+
+[Individual test results](integration/results/real_adversarial_results.md)
