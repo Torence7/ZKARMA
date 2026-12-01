@@ -1,5 +1,9 @@
 # ZKARMA safe agent
 
+For certified requests and real Longfellow proofs on `malicious-agents`, use
+[REAL_PROOF_BASELINE.md](../REAL_PROOF_BASELINE.md). The setup below is the
+original development-mode workflow.
+
 One sequential purchase per run. The agent browses the website's public JSON
 catalog, uses DeepSeek to select a product and quantity from the user's task,
 and relays restricted checkout challenges to the user's wallet. The user approves

@@ -17,8 +17,8 @@ Retries: if the user already approved this op_id, they are asked again, and
 shown what the website says about the operation (did it already run?). Outside
 dev mode a retry without a valid website status is refused.
 
-Stubs, to be replaced: the agent's signature (dev header, like the website),
-the website's signatures (spec.stub_sign), and the prover (prover.py).
+PKI and real proofs: set ZKARMA_TRUST_BUNDLE and ZKARMA_MDL; see
+REAL_PROOF_BASELINE.md. The development demo below uses explicit stubs.
 
 Run:
     pip install -r client/requirements.txt
@@ -39,12 +39,13 @@ from __future__ import annotations
 import argparse
 import calendar
 import logging
+import os
 import queue
 import threading
 import time
 import uuid
 
-from flask import Flask, g, jsonify, request
+from flask import Flask, current_app, g, jsonify, request
 
 from config import DEV, PORT, STATE_PATH, spec
 from consent import ConsentRequest, TerminalConsent
@@ -54,6 +55,21 @@ from validate import Refused, check_status, validate_challenge
 
 
 def agent_identity(req) -> str | None:
+    from validate import _pki
+    trust = _pki()
+    if trust is not None:
+        verifier = current_app.extensions.get("zkarma_request_verifier")
+        if verifier is None:
+            from integration.pki_adapters import RequestVerifier
+            verifier = RequestVerifier(trust, current_app.config["ZKARMA_WALLET_ORIGIN"])
+            current_app.extensions["zkarma_request_verifier"] = verifier
+        # Preserve request-nonce history while reloading the CRLs.
+        verifier.trust = trust
+        return verifier.flask_identity(req)
+    return _stub_agent_identity(req)
+
+
+def _stub_agent_identity(req) -> str | None:
     """STUB, same as the website: dev mode takes the agent's key thumbprint
     from a header. Real agents will sign requests (Web Bot Auth)."""
     if DEV:
@@ -160,8 +176,10 @@ class Wallet:
         return rec["state"]
 
 
-def create_app(wallet: Wallet) -> Flask:
+def create_app(wallet: Wallet, origin: str | None = None) -> Flask:
     app = Flask(__name__)
+    app.config["ZKARMA_WALLET_ORIGIN"] = origin or os.environ.get(
+        "ZKARMA_WALLET_ORIGIN", f"http://127.0.0.1:{PORT}")
 
     @app.before_request
     def gate():
@@ -174,7 +192,8 @@ def create_app(wallet: Wallet) -> Flask:
 
     @app.get("/health")
     def health():
-        return jsonify(ok=True, dev=DEV)
+        return jsonify(ok=True, dev=DEV, pki=bool(os.environ.get("ZKARMA_TRUST_BUNDLE")),
+                       proof="real" if os.environ.get("ZKARMA_MDL") else "dev" if DEV else "unconfigured")
 
     @app.post("/authorize")
     def authorize():
@@ -194,7 +213,8 @@ def serve(store: Store, port: int) -> None:
 
     logging.getLogger("werkzeug").setLevel(logging.ERROR)  # keep the prompt readable
     wallet = Wallet(store)
-    server = make_server("127.0.0.1", port, create_app(wallet), threaded=True)
+    origin = os.environ.get("ZKARMA_WALLET_ORIGIN", f"http://127.0.0.1:{port}")
+    server = make_server("127.0.0.1", port, create_app(wallet, origin), threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print(f"ZKARMA wallet on http://127.0.0.1:{port}  (dev={DEV})")
     print(f"Allowed sites: {', '.join(store.origins) or '(none: use allow-origin)'}")

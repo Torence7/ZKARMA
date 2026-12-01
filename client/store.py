@@ -1,8 +1,7 @@
 """The wallet's saved state: paired agents, allowed sites, and every decision
 the user made. One JSON file, rewritten atomically on each change.
 
-The credential and device key will live here too once the test DMV and the
-shared zk/zkage library exist. Until then the prover is a stub.
+The credential and device key are stored separately in the ZKARMA_MDL file.
 """
 from __future__ import annotations
 

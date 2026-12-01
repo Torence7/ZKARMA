@@ -5,15 +5,16 @@ import json
 import os
 
 from .llm import DeepSeekSelector
+from .pki import transport_from_env
 from .runtime import AgentError, SafeAgent
 
 
 def main():
-    parser = argparse.ArgumentParser(description="ZKARMA safe shopping agent (development protocol)")
+    parser = argparse.ArgumentParser(description="ZKARMA safe shopping agent")
     parser.add_argument("--site", help="Website origin; prompted if omitted")
     parser.add_argument("--task", help="Natural-language purchase task; prompted if omitted")
     parser.add_argument("--wallet", default="http://127.0.0.1:5060")
-    parser.add_argument("--agent", default="safe-agent", help="Identity paired in the wallet")
+    parser.add_argument("--agent", default="safe-agent", help="Development identity; PKI uses the certificate thumbprint")
     parser.add_argument("--model", default=os.environ.get("DEEPSEEK_MODEL", "deepseek-flash"))
     parser.add_argument("--item", help="Exact catalog ID for a deterministic run without DeepSeek")
     parser.add_argument("--quantity", type=int, default=1, help="Quantity for --item")
@@ -25,7 +26,8 @@ def main():
         parser.error("Choose --item or --task")
     try:
         site = args.site or input("Website [http://localhost:5050]: ").strip() or "http://localhost:5050"
-        agent = SafeAgent(site, args.wallet, args.agent, approval_timeout=args.approval_timeout,
+        http, identity = transport_from_env()
+        agent = SafeAgent(site, args.wallet, identity or args.agent, http=http, approval_timeout=args.approval_timeout,
                           max_refreshes=args.max_refreshes, max_total_cents=args.max_total_cents)
         products = agent.browse_products()
         if args.item:

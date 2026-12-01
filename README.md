@@ -1,20 +1,16 @@
 # ZKARMA
 
-Assigned tasks for implementation:
+CSE 588: Zero-Knowledge Authorization for Restricted, Malicious Agents.
 
-Agents - Vijay
+This branch combines the current website and safe agent from `main` with the
+PKI-issued test credentials and real Longfellow proof adapters from
+`pki-integration`. The original mock-protocol adversarial suite is preserved.
 
-Website - Torence
+Start with [REAL_PROOF_BASELINE.md](REAL_PROOF_BASELINE.md) for setup and verification.
+The catalog is public; only restricted checkout requires wallet authorization.
 
-Client - Prithvi
+- [Safe agent](agent/README.md)
+- [PKI adoption reference](ADOPTING_PKI.md)
+- [Existing adversarial suite](adversarial/README.md) (`tests/test_adversarial.py`)
 
-Public Key Infrastructure - Kaustubh
-
-## Safe agent and adversarial checks
-
-See [agent/README.md](agent/README.md) for the safe agent setup.
-The catalog is public; only restricted checkout requires wallet age authorization.
-
-The existing mock-protocol adversarial suite remains in `tests/test_adversarial.py`.
-See [adversarial/README.md](adversarial/README.md) for its scope.
-
+Team: Vijay (agents), Prithvi (wallet/proofs), Torence (website), Kaustubh (PKI).

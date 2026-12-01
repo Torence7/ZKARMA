@@ -2,8 +2,8 @@
 
 This suite provides **practical, reproducible checks of security threats that
 ZKARMA is intended to withstand**. It drives the existing protocol simulation in
-`demo/mock_parties.py`, using real signatures and certificate verification from
-`zkarma_pki/`. It does not connect to `website/app.py`, run Longfellow, or require
+`pki/demo/mock_parties.py`, using real signatures and certificate verification from
+`pki/zkarma_pki/`. It does not connect to `website/app.py`, run Longfellow, or require
 an LLM. The existing demo and implementation are unchanged.
 
 Passing means these particular experiments produced the expected behavior in
@@ -18,14 +18,14 @@ From the repository root, using Python 3.10 or later:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r pki/requirements.txt
 
 # Run the adversarial suite, including honest controls.
 python -m pytest tests/test_adversarial.py -v
 
 # Select a category or run all existing and new tests.
 python -m pytest tests/test_adversarial.py -v -k semantic
-python -m pytest -q
+python -m pytest -q pki/tests tests
 
 # Save machine-readable results outside the source tree.
 python -m pytest tests/test_adversarial.py --junitxml=/tmp/zkarma-adversarial.xml

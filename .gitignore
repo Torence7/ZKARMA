@@ -11,3 +11,6 @@ zk/*.bin
 .env
 .env.*
 !.env.example
+.DS_Store
+.local/
+wallet_mdl.json
