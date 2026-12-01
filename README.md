@@ -80,8 +80,13 @@ substitution, identity substitution, expired authorizations and retry abuse.
 
 To run every suite and get a summary, use
 [`scripts/run_tests.sh`](scripts/run_tests.sh) (add `--install` to install
-every `requirements.txt` first; it uses `.venv/` if it exists). To run them one
-at a time, from the repository root:
+every `requirements.txt` first; it uses `.venv/` if it exists). Add `--llm` to
+also run the checks that use DeepSeek
+([`scripts/llm_checks.py`](scripts/llm_checks.py)): the five malicious agents,
+and the safe agent shopping from plain-language tasks. These need
+`DEEPSEEK_API_KEY` set in your environment (`export DEEPSEEK_API_KEY=<your key>`)
+and use your DeepSeek credits, so they only run when asked for. To run the
+suites one at a time, from the repository root:
 
 ```bash
 (cd client && python -m pytest -q)
