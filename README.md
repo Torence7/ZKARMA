@@ -57,7 +57,12 @@ are merged there, and their test suites pass together.
   Start with [agent/README.md](agent/README.md).
 - **PKI mode with real proofs**: the website signs its challenges and retry
   status, the agent signs every request with its certificate, and the wallet
-  proves with Longfellow from a DMV-issued test mDL. Follow
+  proves with Longfellow from a DMV-issued test mDL. The quickest way is
+  [`scripts/demo.sh`](scripts/demo.sh), in two terminals: `scripts/demo.sh start`
+  in one (it sets everything up, then runs the website and the wallet, whose
+  prompts you answer there), and for example
+  `scripts/demo.sh agent --item wine-001` in the other. Run
+  `scripts/demo.sh help` for the other commands. The manual steps are in
   [REAL_PROOF_BASELINE.md](REAL_PROOF_BASELINE.md). The PKI hooks are already
   in place on this branch, so don't apply `integration/main_hooks.patch`.
 
