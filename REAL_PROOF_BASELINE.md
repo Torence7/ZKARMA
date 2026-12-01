@@ -1,5 +1,8 @@
 # Real-proof safe-agent baseline
 
+(On `prithvi`, which also merges this branch, `scripts/demo.sh` runs the setup
+and the three terminals below for you; see the root README.)
+
 The `malicious-agents` branch combines `main` (`de5e300`) and
 `pki-integration` (`fa9a355`). The wallet/Longfellow implementation from
 `prithvi` is already in main; its later `28bea3a` change is documentation.

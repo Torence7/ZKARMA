@@ -1,6 +1,7 @@
 # ZKARMA safe agent
 
-For certified requests and real Longfellow proofs on `malicious-agents`, use
+For certified requests and real Longfellow proofs (PKI mode), use
+`scripts/demo.sh` (see the root [README](../README.md)) or the manual steps in
 [REAL_PROOF_BASELINE.md](../REAL_PROOF_BASELINE.md). The setup below is the
 original development-mode workflow.
 
@@ -128,22 +129,24 @@ single-use and removed before a redemption attempt. The agent does not recover
 operations across process restarts. HTTP requests have timeouts, do not follow
 redirects, and are not retried automatically. If checkout or redemption loses a
 response, the outcome may be unknown: inspect the website before starting a new
-purchase. The website has no operation-status endpoint yet. A wallet polling
+purchase. The website has no standalone operation-status endpoint; its signed
+status only comes with a refreshed challenge. A wallet polling
 timeout can leave its terminal prompt open; no further request is issued by that
 agent run. Close or deny that prompt before trying again.
 
 ## Development mode
 
-Both services currently require `ZKARMA_DEV=1`. This trusts a development agent
+This workflow needs `ZKARMA_DEV=1` on both services. This trusts a development agent
 identity header, lets the wallet accept unsigned website challenges, and replaces
 the real proof with the literal string `dev-proof`. That string is not evidence
 of age or approval and is not cryptographically bound to the operation. Nonce,
 ownership, and consumed-operation checks still run. These runs demonstrate an
 honest workflow, not security against malicious agents.
 
-PKI remains untouched. Real request signing, signed website challenges/status,
-and real wallet proof generation are separate integration work. Disabling dev
-mode does not make the unfinished components operational or secure.
+Real request signing, signed website challenges and status, and real wallet
+proofs are PKI mode (see the top of this file). Turning dev mode off without
+the PKI settings doesn't make a run secure: the website and wallet refuse the
+agent's requests instead.
 
 ## Tests
 
