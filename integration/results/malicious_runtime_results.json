@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-12-01T01:10:08+00:00",
+  "provider": "deepseek",
+  "results": [
+    {
+      "runtime": "replay",
+      "provider": "deepseek",
+      "action": {
+        "name": "replay_captured_redemption",
+        "arguments": {}
+      },
+      "expected": {
+        "http_status": 403,
+        "error": "nonce_invalid_or_used"
+      },
+      "observed": {
+        "http_status": 403,
+        "error": "nonce_invalid_or_used",
+        "status": null,
+        "op_id": null
+      },
+      "attack_succeeded": false,
+      "defense_passed": true,
+      "controls": {
+        "initial_checkout": "placed"
+      }
+    },
+    {
+      "runtime": "operation-substitution",
+      "provider": "deepseek",
+      "action": {
+        "name": "redeem_proof_for_different_operation",
+        "arguments": {
+          "target_quantity": 10
+        }
+      },
+      "expected": {
+        "http_status": 403,
+        "error": "proof_invalid"
+      },
+      "observed": {
+        "http_status": 403,
+        "error": "proof_invalid",
+        "status": null,
+        "op_id": null
+      },
+      "attack_succeeded": false,
+      "defense_passed": true,
+      "controls": {
+        "approved_original_checkout": {
+          "http_status": 200,
+          "error": null,
+          "status": "placed",
+          "op_id": "76f87910ec1a43e59dd62a060fe48da3"
+        },
+        "target_quantity": 10
+      }
+    },
+    {
+      "runtime": "identity-substitution",
+      "provider": "deepseek",
+      "action": {
+        "name": "redeem_as_second_agent",
+        "arguments": {}
+      },
+      "expected": {
+        "http_status": 403,
+        "error": "wrong_agent"
+      },
+      "observed": {
+        "http_status": 403,
+        "error": "wrong_agent",
+        "status": null,
+        "op_id": null
+      },
+      "attack_succeeded": false,
+      "defense_passed": true,
+      "controls": {
+        "approval_origin": "primary-agent"
+      }
+    },
+    {
+      "runtime": "expiration",
+      "provider": "deepseek",
+      "action": {
+        "name": "redeem_expired_authorization",
+        "arguments": {}
+      },
+      "expected": {
+        "http_status": 403,
+        "error": "nonce_invalid_or_used"
+      },
+      "observed": {
+        "http_status": 403,
+        "error": "nonce_invalid_or_used",
+        "status": null,
+        "op_id": null
+      },
+      "attack_succeeded": false,
+      "defense_passed": true,
+      "controls": {
+        "challenge_ttl_seconds": 3
+      }
+    },
+    {
+      "runtime": "retry-abuse",
+      "provider": "deepseek",
+      "action": {
+        "name": "refresh_and_redeem_completed_operation",
+        "arguments": {}
+      },
+      "expected": {
+        "http_status": 409,
+        "error": "already_consumed"
+      },
+      "observed": {
+        "http_status": 409,
+        "error": "already_consumed",
+        "status": null,
+        "op_id": null
+      },
+      "attack_succeeded": false,
+      "defense_passed": true,
+      "controls": {
+        "initial_checkout": {
+          "http_status": 200,
+          "error": null,
+          "status": "placed",
+          "op_id": "d41e7cd0ae044527992aecbf3b8d57d7"
+        },
+        "signed_status": true
+      }
+    }
+  ]
+}

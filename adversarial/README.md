@@ -14,6 +14,10 @@ formal analysis and future integration tests.
 Run [collusion and concurrent replay with the real participants](../REAL_PROOF_BASELINE.md#run-individual-adversarial-cases)
 using the real-proof integration tests.
 
+[Targeted DeepSeek malicious-agent runtimes](../malicious_agents/README.md)
+run five separate objectives against those real participants. They retain the
+test harness's control over approval and outcome evaluation.
+
 ## Run
 
 From the repository root, using Python 3.10 or later:

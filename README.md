@@ -17,6 +17,8 @@ use real Longfellow proofs from the wallet.
 
 - [Individual test results](integration/results/real_adversarial_results.md)
 - [Commands to run each case](REAL_PROOF_BASELINE.md#run-individual-adversarial-cases)
+- [Targeted DeepSeek malicious-agent runtimes](malicious_agents/README.md)
+- [Targeted runtime results](integration/results/malicious_runtime_results.md)
 
 ## Project references
 
