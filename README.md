@@ -69,8 +69,10 @@ pending in `agent/`.
 
 ## Tests
 
-From the repository root, in a virtual environment with every
-`requirements.txt` installed:
+To run every suite and get a summary, use
+[`scripts/run_tests.sh`](scripts/run_tests.sh) (add `--install` to install
+every `requirements.txt` first; it uses `.venv/` if it exists). To run them one
+at a time, from the repository root:
 
 ```bash
 (cd client && python -m pytest -q)
