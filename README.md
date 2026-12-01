@@ -61,6 +61,7 @@ are merged there, and their test suites pass together.
   [`scripts/demo.sh`](scripts/demo.sh), in two terminals: `scripts/demo.sh start`
   in one (it sets everything up, then runs the website and the wallet, whose
   prompts you answer there), and for example
+  `scripts/demo.sh agent` (interactive: it asks what to buy) or
   `scripts/demo.sh agent --item wine-001` in the other. Run
   `scripts/demo.sh help` for the other commands. The manual steps are in
   [REAL_PROOF_BASELINE.md](REAL_PROOF_BASELINE.md). The PKI hooks are already

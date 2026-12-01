@@ -6,7 +6,9 @@
 #                and the wallet in this terminal. Approve or deny prompts here.
 #                Ctrl-C stops both.
 #
-#   Terminal 2:  scripts/demo.sh agent --item wine-001        # approve in terminal 1: placed
+#   Terminal 2:  scripts/demo.sh agent                        # interactive: asks what to buy, DeepSeek picks
+#                                                             # (uses DEEPSEEK_API_KEY, or asks for it hidden)
+#                scripts/demo.sh agent --item wine-001        # approve in terminal 1: placed
 #                scripts/demo.sh agent --item water-001       # no prompt: placed
 #                scripts/demo.sh agent --task "Buy one bottle of red wine"   # needs DEEPSEEK_API_KEY
 #                scripts/demo.sh agent-unsigned --item wine-001   # no agent key: 401 bad_signature
