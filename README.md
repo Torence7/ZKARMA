@@ -49,6 +49,7 @@ are merged there, and their test suites pass together.
 | [`adversarial/`](adversarial/), [`tests/`](tests/) | The earlier adversarial suite against mock parties and the real PKI |
 | [`REAL_PROOF_BASELINE.md`](REAL_PROOF_BASELINE.md) | How to set up and run the whole system with the PKI and real proofs |
 | [`ADOPTING_PKI.md`](ADOPTING_PKI.md) | How the PKI hooks were added to each module (already done on this branch) |
+| [`scripts/`](scripts/) | `demo.sh` (live demo), `run_tests.sh` (every test suite), `llm_checks.py` (DeepSeek checks), `live_retry_check.py` (retries end to end) |
 
 ## Two ways to run it
 
@@ -63,7 +64,8 @@ are merged there, and their test suites pass together.
   prompts you answer there), and for example
   `scripts/demo.sh agent` (interactive: it asks what to buy) or
   `scripts/demo.sh agent --item wine-001` in the other. Run
-  `scripts/demo.sh help` for the other commands. The manual steps are in
+  `scripts/demo.sh help` for the other commands. It needs `zkage` built
+  first (see [zk/README.md](zk/README.md)). The manual steps are in
   [REAL_PROOF_BASELINE.md](REAL_PROOF_BASELINE.md). The PKI hooks are already
   in place on this branch, so don't apply `integration/main_hooks.patch`.
 
@@ -103,10 +105,10 @@ python -m unittest discover -s website/tests
 ZKARMA_PROOF=real python -m pytest -q integration    # needs zkage built, see zk/README.md; includes the real-participant attack tests
 ```
 
-With the website and wallet running in PKI mode (ADOPTING_PKI.md section 3),
-[`scripts/live_retry_check.py`](scripts/live_retry_check.py) checks retries
-end to end: the wallet accepts only the website's genuine signed retry status,
-and the website refuses an order that already ran. Usage is at the top of the
-file.
+With the live demo running (`scripts/demo.sh start`), `scripts/demo.sh retry-check`
+runs [`scripts/live_retry_check.py`](scripts/live_retry_check.py), which checks
+retries end to end: the wallet accepts only the website's genuine signed retry
+status, and the website refuses an order that already ran. Approve its three
+prompts in the wallet.
 
 Each directory's README has more detail.
