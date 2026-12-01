@@ -36,14 +36,15 @@ def _is_int(v) -> bool:
     return type(v) is int  # JSON true would pass isinstance(v, int)
 
 
-
-# --- PKI hook (ZKARMA_TRUST_BUNDLE set): adapters from integration/pki_adapters.py ---
 def _pki():
-    import os, sys
+    """Reload trust material so revocations apply to a running wallet."""
+    import os
+    import sys
     from config import ROOT
     if not os.environ.get("ZKARMA_TRUST_BUNDLE"):
         return None
-    sys.path.insert(0, str(ROOT / "pki"))
+    if str(ROOT / "pki") not in sys.path:
+        sys.path.insert(0, str(ROOT / "pki"))
     from zkarma_pki import TrustStore
     return TrustStore.from_bundle(os.environ["ZKARMA_TRUST_BUNDLE"])
 

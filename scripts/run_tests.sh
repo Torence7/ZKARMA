@@ -43,8 +43,10 @@ run "client"                     bash -c 'cd client && python -m pytest -q'
 run "agent"                      python -m pytest -q agent   # from the root: agent/http.py shadows the stdlib otherwise
 run "pki"                        bash -c 'cd pki && python -m pytest -q'
 run "website"                    python -m unittest discover -s website/tests
-run "integration (stand-in proofs)" python -m pytest -q integration
+run "adversarial (mock parties)" python -m pytest -q tests
+run "integration (stand-in proofs)" python -m pytest -q integration --ignore=integration/test_real_baseline.py
 
+# test_real_baseline.py needs real proofs, so it only runs in this pass.
 ZKAGE="${ZKAGE_BIN:-zk/target/release/zkage}"
 CIRCUITS="${ZKAGE_CIRCUITS:-zk/circuits-1attr.bin}"
 if [[ -x "$ZKAGE" && -f "$CIRCUITS" ]]; then

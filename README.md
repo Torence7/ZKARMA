@@ -33,8 +33,8 @@ malicious agent cannot reuse it elsewhere or pass it to another agent.
 ## Where everything is
 
 All the components are integrated on the **`prithvi`** branch: the client, ZK
-prover/verifier, PKI, website and safe agent are merged there, and their test
-suites pass together.
+prover/verifier, PKI, website, safe agent and the malicious-agent test suites
+are merged there, and their test suites pass together.
 
 | Path                   | What it is |
 |------------------------|------------|
@@ -45,7 +45,10 @@ suites pass together.
 | [`zk/`](zk/)           | `zkage`, a CLI around Google's Longfellow ZK that proves and verifies mDL age claims |
 | [`spec/`](spec/)       | Shared message formats (operation, challenge, transcript, retry status) and test vectors |
 | [`integration/`](integration/) | Adapters that connect the PKI and mDLs to the other modules, plus end-to-end and attack tests |
-| [`ADOPTING_PKI.md`](ADOPTING_PKI.md) | How to run the whole system with the PKI and real proofs |
+| [`malicious_agents/`](malicious_agents/) | Malicious agents driven by DeepSeek, each trying one attack against the real website and wallet |
+| [`adversarial/`](adversarial/), [`tests/`](tests/) | The earlier adversarial suite against mock parties and the real PKI |
+| [`REAL_PROOF_BASELINE.md`](REAL_PROOF_BASELINE.md) | How to set up and run the whole system with the PKI and real proofs |
+| [`ADOPTING_PKI.md`](ADOPTING_PKI.md) | How the PKI hooks were added to each module (already done on this branch) |
 
 ## Two ways to run it
 
@@ -54,18 +57,24 @@ suites pass together.
   Start with [agent/README.md](agent/README.md).
 - **PKI mode with real proofs**: the website signs its challenges and retry
   status, the agent signs every request with its certificate, and the wallet
-  proves with Longfellow from a DMV-issued test mDL. Follow sections 2 and 3 of
-  [ADOPTING_PKI.md](ADOPTING_PKI.md). On this branch the merge and
-  `integration/main_hooks.patch` from section 1 are already applied, so skip
-  that section.
+  proves with Longfellow from a DMV-issued test mDL. Follow
+  [REAL_PROOF_BASELINE.md](REAL_PROOF_BASELINE.md). The PKI hooks are already
+  in place on this branch, so don't apply `integration/main_hooks.patch`.
 
 Each hook for PKI mode does nothing unless its environment variable is set, so
 dev mode keeps working as before.
 
-**Known gap:** the agent doesn't yet pass the website's signed retry status on
-to the wallet, so in PKI mode the wallet refuses an agent's retry after an
-earlier approval (`status_required`). A first attempt is not affected. A fix is
-pending in `agent/`.
+## Attacks tested
+
+With real participants and real Longfellow proofs, the website rejected both
+cross-agent redemption attempts, and each 20-request concurrent replay placed
+exactly one checkout. DeepSeek-driven malicious agents tried replay, operation
+substitution, identity substitution, expired authorizations and retry abuse.
+
+- [Results with real participants](integration/results/real_adversarial_results.md)
+- [Malicious agents and how to run them](malicious_agents/README.md) (needs `DEEPSEEK_API_KEY`), and [their results](integration/results/malicious_runtime_results.md)
+- [Commands for each case](REAL_PROOF_BASELINE.md#run-individual-adversarial-cases)
+- [The earlier adversarial suite against mock parties](adversarial/README.md)
 
 ## Tests
 
@@ -78,8 +87,9 @@ at a time, from the repository root:
 (cd client && python -m pytest -q)
 python -m pytest -q agent                            # from the root: agent/http.py shadows the stdlib otherwise
 (cd pki && python -m pytest -q)
+python -m pytest -q tests                            # earlier adversarial suite (mock parties)
 python -m unittest discover -s website/tests
-ZKARMA_PROOF=real python -m pytest -q integration    # needs zkage built, see zk/README.md
+ZKARMA_PROOF=real python -m pytest -q integration    # needs zkage built, see zk/README.md; includes the real-participant attack tests
 ```
 
 With the website and wallet running in PKI mode (ADOPTING_PKI.md section 3),

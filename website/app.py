@@ -42,7 +42,9 @@ import proofs  # Longfellow verifier (website/proofs.py)
 ORIGIN = os.environ.get("ZKARMA_ORIGIN", "http://localhost:5050")
 PORT = int(os.environ.get("ZKARMA_PORT", "5050"))
 CLAIM = "age_over_18"
-NONCE_TTL_S = 120        # how long a challenge stays valid
+NONCE_TTL_S = int(os.environ.get("ZKARMA_NONCE_TTL_S", "120"))  # how long a challenge stays valid
+if not 0 < NONCE_TTL_S <= 600:
+    raise ValueError("ZKARMA_NONCE_TTL_S must be an integer from 1 through 600")
 MAX_QUANTITY = 10
 # Dev mode fakes the agent signature with a header and also accepts the fake
 # proof "dev-proof".

@@ -132,7 +132,7 @@ class SafeAgent:
             self._challenges[previous["handle"]]["state"] = "superseded"
         handle = "challenge_" + uuid.uuid4().hex
         self._challenges[handle] = {"challenge": copy.deepcopy(ch), "expires_at": issued + ch["expires_in"],
-                                    "state": "new"}
+                                    "state": "new", "status": copy.deepcopy(body.get("status"))}
         self._operations[ch["op_id"]] = {"operation": copy.deepcopy(op), "handle": handle, "state": "pending"}
         return {"status": "challenge", "op_id": ch["op_id"], "challenge_handle": handle}
 
@@ -173,7 +173,10 @@ class SafeAgent:
             return {"status": "expired"}
         rec["state"] = "pending"
         ch = rec["challenge"]
-        code, body = self._call("POST", self.wallet, "/authorize", {"challenge": copy.deepcopy(ch)})
+        body = {"challenge": copy.deepcopy(ch)}
+        if rec["status"] is not None:
+            body["status"] = copy.deepcopy(rec["status"])
+        code, body = self._call("POST", self.wallet, "/authorize", body)
         if code != 202 or body.get("status") != "pending":
             self._unexpected(code, body)
         rid = body.get("request_id")

@@ -1,5 +1,11 @@
 # integration/: preliminary test of the PKI with the current system
 
+> This branch has adopted the runtime hooks. Start with
+> [the real-proof baseline](../REAL_PROOF_BASELINE.md).
+> `test_real_baseline.py` tests the actual entry points without harness patches
+> and always requires real proof artifacts. The historical harness described
+> below defaults to a binding stand-in; select `ZKARMA_PROOF=real` for real proofs.
+
 > Adopting this in your module: see [../ADOPTING_PKI.md](../ADOPTING_PKI.md).
 
 This folder runs the PKI (`pki/zkarma_pki`) **together with the real

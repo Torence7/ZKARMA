@@ -1,5 +1,10 @@
 # Adopting the PKI and real Longfellow proofs in your module
 
+> On `malicious-agents`, these hooks are already integrated, including signed
+> refresh-status forwarding. Do not apply `main_hooks.patch` again. Use
+> [REAL_PROOF_BASELINE.md](REAL_PROOF_BASELINE.md) for this branch's setup.
+> The instructions below describe adoption into other branches.
+
 Everything new lives on the `pki-integration` branch:
 
 | Where | What | Owner |
