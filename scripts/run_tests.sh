@@ -19,8 +19,10 @@ if [[ -f .venv/bin/activate ]]; then
 fi
 
 if [[ "${1:-}" == "--install" ]]; then
+    # pymdoccbor is only for the PKI's optional ISO 18013-5 conformance test
+    # (pki/tests/test_mdl_iso_conformance.py), which is skipped without it.
     pip install -q -r pki/requirements.txt -r website/requirements.txt \
-        -r client/requirements.txt -r agent/requirements.txt || exit 1
+        -r client/requirements.txt -r agent/requirements.txt pymdoccbor || exit 1
 fi
 
 results=()
