@@ -1,7 +1,12 @@
-# spec/ — shared ZKARMA formats (proposal)
+# spec/ — shared ZKARMA formats
 
-Nothing in `website/` uses this yet. It's a proposal for the group, starting
-with the `TODO: move into spec/` in `website/app.py`.
+Started as a proposal for the group. Where each part stands:
+
+| Part | Status |
+|---|---|
+| 1. One copy of the byte formats | Partly adopted. The client uses `zkarma_spec.py`; the website still has its own copies in `website/app.py`, and `client/tests/test_spec.py` checks that both give the same bytes |
+| 2. Website-signed challenges | Adopted. In PKI mode `website/site_pki.py` signs every challenge over `signed_payload()` with the website's PKI certificate |
+| 3. Signed operation status | Adopted. The website returns it in the `/operations/<op_id>/challenge` response, signed the same way in PKI mode |
 
 ## 1. One copy of the byte formats
 `zkarma_spec.py` has `operation_hash()` and `build_transcript()` and gives
@@ -14,8 +19,9 @@ can't drift apart.
 Add a `"signature"` field to the 401 challenge, covering every other field
 (`signed_payload()`). The client then knows the nonce, time and operation came
 from the site and not from the agent. The client already checks it and, in dev
-mode, accepts challenges without one. The key comes from the PKI; until then
-`stub_sign` / `stub_verify` stand in (a plain hash, so **no security**).
+mode, accepts challenges without one. In PKI mode the key is the website's PKI
+certificate; in dev mode `stub_sign` / `stub_verify` stand in (a plain hash, so
+**no security**).
 
 ## 3. Signed operation status (for retries)
 When an agent asks the wallet again for an operation the user already approved,
@@ -26,13 +32,13 @@ the wallet asks the user again and shows what the website says about it:
  "status": "placed", "consumed": true, "issued_at": 1794100000, "signature": "..."}
 ```
 
-Suggested place: in the `/operations/<op_id>/challenge` response (next to the
-new challenge), or a `GET /operations/<op_id>/status` route. Outside dev mode
+The website sends it in the `/operations/<op_id>/challenge` response, next to
+the new challenge, and the agent passes it on to the wallet. Outside dev mode
 the wallet refuses a retry that comes without a valid one.
 
-## Stubs to swap out later, all at once
-| Stub | Where | Replaced by |
+## Dev-mode stubs and what replaces them in PKI mode
+| Dev-mode stub | Where | PKI mode |
 |---|---|---|
-| `"dev-proof"` | `client/prover.py`, `website/app.py` | common `zk/zkage` library |
-| `X-Dev-Agent-Thumbprint` header | `client/wallet.py`, `website/app.py` | agent HTTP signatures (Web Bot Auth) |
-| `stub_sign` / `stub_verify` | `spec/zkarma_spec.py` | website keys from the PKI |
+| `"dev-proof"` | `client/prover.py`, `website/app.py` | Real Longfellow proof via `zk/zkage` |
+| `X-Dev-Agent-Thumbprint` header | `client/wallet.py`, `website/app.py` | Agent's requests signed with its PKI certificate |
+| `stub_sign` / `stub_verify` | `spec/zkarma_spec.py` | Website's PKI certificate |

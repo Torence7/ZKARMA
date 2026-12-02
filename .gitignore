@@ -14,3 +14,4 @@ zk/*.bin
 .DS_Store
 .local/
 wallet_mdl.json
+*_mdl.json

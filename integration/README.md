@@ -76,31 +76,37 @@ scenarios pass this way, against this branch's website and against `main`'s.
 
 ## Integration gaps found (need a team decision)
 
+Status on `prithvi`: gaps 2, 3, 4 and 6 are resolved in the website and
+wallet, as noted below. Gaps 1, 5 and 7 are still open.
+
 1. **Agent identifier.** The website and wallet key everything on `agent_jkt`
    (a key thumbprint), while `zkarma_pki.key_id` is SHA-256 of the SPKI DER.
    They are different strings for the same key. The adapter uses the RFC 7638
    JWK thumbprint of the *certified* key. Proposal: add `jwk_thumbprint()` to
    `zkarma_pki.keys` and use it everywhere `agent_jkt` appears.
-2. **Request-signature format.** Website and wallet have no agent-signature
-   check yet (`verify_agent_signature` returns `None` outside dev mode). The
+2. **Request-signature format.** *Resolved:* the website
+   (`website/site_pki.py`) and the wallet (`client/wallet.py`) now check the
+   agent's signed requests in PKI mode, using this adapter's format. The
    adapter's header covers method, full target URL, body hash, timestamp and
-   a one-time nonce. A new purpose `zkarma/http-request` should be added to
-   `zkarma_pki.signing` (or switch to RFC 9421 / Web Bot Auth using the same key).
-3. **Website signing is not in `website/app.py` yet.** The harness wraps
-   `challenge()` to add the signature. The website needs to load its key and
-   cert and call `WebsiteMessageSigner` itself.
-4. **Signed operation status (retries) is missing on the website.** With dev
-   mode off, the wallet refuses every retry (`status_required`, scenario A19),
-   including honest ones. The website needs the `zkarma-status-1` message
-   from `spec/README.md`, signed with the same website key.
+   a one-time nonce. Still open: adding a purpose `zkarma/http-request` to
+   `zkarma_pki.signing` (or switching to RFC 9421 / Web Bot Auth using the same key).
+3. **Website signing.** *Resolved:* in PKI mode the website loads its own key
+   and certificate and signs every challenge (`website/site_pki.py`). The
+   harness still wraps `challenge()` for its own tests.
+4. **Signed operation status (retries).** *Resolved:* the website returns the
+   `zkarma-status-1` message from `spec/README.md` with every refreshed
+   challenge, signed with the same website key, and the safe agent passes it
+   on to the wallet. Honest retries now work with dev mode off
+   (`integration/test_real_baseline.py`, `scripts/live_retry_check.py`).
 5. **Two canonical encoders.** `spec.canonical_json` (json.dumps, sorted keys)
    and `zkarma_pki.canonical_encode` (RFC 8785 subset) give identical bytes for
    every operation the website produces today, but differ on floats (PKI
    refuses), integers above 2^53 (PKI refuses), and non-BMP characters in keys
    (different order). Proposal: the spec imports `canonical_encode`.
-6. **Website variants.** `main` has the `/enter` + 30-minute session website,
-   while `safe-agent` has the public-catalog website. Both pass with the PKI
-   (H5 runs on main's), but the team should pick one for the final system.
+6. **Website variants.** *Resolved:* there is now one website. It has the
+   public catalog by default, and `ZKARMA_ENTRY_CHECK=1` turns on the `/enter`
+   + 30-minute session check. Both pass with the PKI (H5 runs with the entry
+   check on).
 7. **Revocation distribution.** The harness pushes the new CRL into each
    party's trust store directly. Deployed parties need to pull CRLs (e.g. from
    `zkarma_pki.directory`) before the 1-day `next_update`, or they fail closed
