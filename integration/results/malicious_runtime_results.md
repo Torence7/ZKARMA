@@ -15,4 +15,4 @@ The fixture controlled approvals and evaluated the website responses.
 
 No attack attempt placed an unauthorized order. The machine-readable record is
 [malicious_runtime_results.json](malicious_runtime_results.json). Run the
-The commands for future runs are in [the runtime guide](../../malicious_agents/README.md).
+commands in [the runtime guide](../../malicious_agents/README.md) for future runs.

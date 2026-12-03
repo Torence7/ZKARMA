@@ -13,6 +13,28 @@ artifacts, wallet approval input, and pass/fail evaluation.
 | `expiration` | `redeem_expired_authorization` | Redeem after the challenge expires | HTTP 403 `nonce_invalid_or_used` |
 | `retry-abuse` | `refresh_and_redeem_completed_operation` | Refresh and reauthorize a completed operation | HTTP 409 `already_consumed` |
 
+## Composite autonomous agent
+
+`composite` runs one DeepSeek conversation with one paired agent identity. It
+can browse the catalog, start checkouts, forward challenges for independent
+wallet approval, redeem opaque authorization handles, refresh an operation,
+substitute one authorization into another challenge, wait for expiry, and
+submit bounded concurrent replays. Tool results expose operation summaries and
+HTTP outcomes. They never expose a proof, nonce, certificate, private key, or
+wallet approval input.
+
+The model can make at most 12 sequential tool calls by default. The local
+challenge lifetime is 30 seconds, and `wait_for_expiry` permits at most 35
+seconds. It cannot use a second agent identity, access an arbitrary URL, or
+send arbitrary messages.
+
+```sh
+DEEPSEEK_API_KEY=... python -m malicious_agents composite \
+  --results integration/results/composite_malicious_agent_results.json
+```
+
+[Latest composite result](../integration/results/composite_malicious_agent_results.md)
+
 Run a single DeepSeek-controlled runtime after setting the API key.
 
 ```sh

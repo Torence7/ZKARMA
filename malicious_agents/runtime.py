@@ -202,7 +202,7 @@ def free_port() -> int:
 class RealParticipants:
     """Private test fixture that starts actual website and wallet processes."""
 
-    def __init__(self, temp: Path, *, nonce_ttl_s: int = 120):
+    def __init__(self, temp: Path, *, nonce_ttl_s: int = 120, include_second_agent: bool = True):
         if not zkage.available():
             raise RuntimeError("Build zkage and circuits first. See REAL_PROOF_BASELINE.md")
         self.temp, self.nonce_ttl_s = temp, nonce_ttl_s
@@ -216,15 +216,19 @@ class RealParticipants:
         self.pki = PKI.create(temp / "pki")
         self.pki.issue(Role.WEBSITE, self.site)
         primary_cert, primary_key = self.pki.issue(Role.AGENT, "primary-agent")
-        second_cert, second_key = self.pki.issue(Role.AGENT, "second-agent")
+        second_cert = second_key = None
+        if include_second_agent:
+            second_cert, second_key = self.pki.issue(Role.AGENT, "second-agent")
         mdl_path = temp / "mdl.json"
         MdlIssuer.from_pki(self.pki).issue_to_new_device().save(mdl_path)
         store = Store(temp / "wallet.json")
         store.allow_origin(self.site)
         store.pair_agent(jwk_thumbprint(primary_cert.public_key()), "Primary agent")
-        store.pair_agent(jwk_thumbprint(second_cert.public_key()), "Second agent")
+        if second_cert is not None:
+            store.pair_agent(jwk_thumbprint(second_cert.public_key()), "Second agent")
         self.primary = SignedTransport(AgentRequestSigner(primary_key, primary_cert), JsonHTTP(timeout=60))
-        self.second = SignedTransport(AgentRequestSigner(second_key, second_cert), JsonHTTP(timeout=60))
+        self.second = (SignedTransport(AgentRequestSigner(second_key, second_cert), JsonHTTP(timeout=60))
+                       if second_cert is not None else None)
 
         self._env = {k: v for k, v in os.environ.items()
                      if not k.startswith(("ZKARMA_", "ZKAGE_", "DEEPSEEK_"))}
@@ -348,6 +352,7 @@ def run_attack(name: str, planner, *, workdir: Path | None = None) -> AttackResu
             controls = {"approved_original_checkout": _event(original_code, original_body),
                         "target_quantity": quantity}
         elif name == "identity-substitution":
+            assert stack.second is not None
             response = stack.challenge(stack.primary)
             authorization = stack.authorize(stack.primary, response)
             code, body = stack.redeem(stack.second, authorization)

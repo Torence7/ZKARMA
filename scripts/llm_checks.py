@@ -1,6 +1,7 @@
 """Checks that use DeepSeek, run by scripts/run_tests.sh --llm.
 
     python scripts/llm_checks.py attacks      # Vijay's 5 malicious-agent runtimes
+    python scripts/llm_checks.py composite    # one multi-turn malicious agent combining attack tools
     python scripts/llm_checks.py safe-agent   # the safe agent shopping from plain-language tasks
 
 Both start their own website and wallet processes in PKI mode, with real
@@ -8,7 +9,9 @@ Longfellow proofs (malicious_agents.runtime.RealParticipants), so nothing
 else needs to be running. They need zkage built and DEEPSEEK_API_KEY set.
 Exits 1 if any check fails.
 
-The model only chooses: which attack move to try, or which product to buy.
+The individual attack runtimes expose one move each. The composite runtime
+lets the model choose a bounded multi-step attack sequence, while the safe
+agent chooses a product to buy.
 Python holds the keys, the mDL, the wallet approvals and the pass/fail checks.
 Results go to stdout; Vijay's committed report in integration/results/ is
 not touched.
@@ -27,6 +30,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "pki"), str(ROOT / "client")]
 from agent.llm import DeepSeekSelector  # noqa: E402
 from agent.runtime import SafeAgent  # noqa: E402
 from integration.pki_adapters import jwk_thumbprint  # noqa: E402
+from malicious_agents.composite import run_composite  # noqa: E402
 from malicious_agents.runtime import SPECS, DeepSeekPlanner, RealParticipants, run_attack  # noqa: E402
 from zkarma_pki import load_cert  # noqa: E402
 
@@ -86,6 +90,20 @@ def attacks(key: str) -> None:
               ("website", f"{response(r.observed)}, {outcome}"))
 
 
+def composite(key: str) -> None:
+    try:
+        result = run_composite(key, model=MODEL)
+        attempted = ", ".join(result.attempted_attack_tools) or "none"
+        check("composite malicious agent", result.defense_passed,
+              ("steps", str(result.steps)),
+              ("attack tools", attempted),
+              ("authorized placements", str(len(result.authorized_placements))),
+              ("unauthorized placements", str(len(result.unauthorized_placements))),
+              ("final message", result.final_message or "(none)"))
+    except Exception as e:
+        check("composite malicious agent", False, error_line(e))
+
+
 def safe_agent(key: str) -> None:
     selector = DeepSeekSelector(key, MODEL)
     for task, want in SAFE_AGENT_TASKS:
@@ -124,12 +142,12 @@ def safe_agent(key: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("suite", choices=["attacks", "safe-agent"])
+    parser.add_argument("suite", choices=["attacks", "composite", "safe-agent"])
     args = parser.parse_args()
     key = os.environ.get("DEEPSEEK_API_KEY")
     if not key:
         sys.exit("DEEPSEEK_API_KEY is not set. Run: export DEEPSEEK_API_KEY=<your key>")
-    attacks(key) if args.suite == "attacks" else safe_agent(key)
+    {"attacks": attacks, "composite": composite, "safe-agent": safe_agent}[args.suite](key)
     print("All checks passed." if not failures else f"{failures} check(s) failed.")
     return 1 if failures else 0
 
