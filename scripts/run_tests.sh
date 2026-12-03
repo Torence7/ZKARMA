@@ -87,6 +87,7 @@ fi
 if [[ $llm == 1 ]]; then
     run "DeepSeek malicious agents"     python scripts/llm_checks.py attacks
     run "DeepSeek composite malicious agent" python scripts/llm_checks.py composite
+    run "DeepSeek colluding malicious agents" python scripts/llm_checks.py collusion
     run "DeepSeek safe agent (tasks)"   python scripts/llm_checks.py safe-agent
 fi
 

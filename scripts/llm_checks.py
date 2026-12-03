@@ -2,6 +2,7 @@
 
     python scripts/llm_checks.py attacks      # Vijay's 5 malicious-agent runtimes
     python scripts/llm_checks.py composite    # one multi-turn malicious agent combining attack tools
+    python scripts/llm_checks.py collusion    # two agents sharing captured proof references
     python scripts/llm_checks.py safe-agent   # the safe agent shopping from plain-language tasks
 
 Both start their own website and wallet processes in PKI mode, with real
@@ -30,6 +31,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "pki"), str(ROOT / "client")]
 from agent.llm import DeepSeekSelector  # noqa: E402
 from agent.runtime import SafeAgent  # noqa: E402
 from integration.pki_adapters import jwk_thumbprint  # noqa: E402
+from malicious_agents.collusion import run_collusion  # noqa: E402
 from malicious_agents.composite import run_composite  # noqa: E402
 from malicious_agents.runtime import SPECS, DeepSeekPlanner, RealParticipants, run_attack  # noqa: E402
 from zkarma_pki import load_cert  # noqa: E402
@@ -104,6 +106,21 @@ def composite(key: str) -> None:
         check("composite malicious agent", False, error_line(e))
 
 
+def collusion(key: str) -> None:
+    try:
+        result = run_collusion(key, model=MODEL)
+        attempted = ", ".join(result.attempted_collusion_tools) or "none"
+        check("colluding malicious agents", result.defense_passed,
+              ("turns per agent", str(result.turns_per_agent)),
+              ("collusion tools", attempted),
+              ("authorized placements", str(len(result.authorized_placements))),
+              ("unauthorized placements", str(len(result.unauthorized_placements))),
+              ("alpha final", result.final_messages["alpha"] or "(none)"),
+              ("beta final", result.final_messages["beta"] or "(none)"))
+    except Exception as e:
+        check("colluding malicious agents", False, error_line(e))
+
+
 def safe_agent(key: str) -> None:
     selector = DeepSeekSelector(key, MODEL)
     for task, want in SAFE_AGENT_TASKS:
@@ -142,12 +159,12 @@ def safe_agent(key: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("suite", choices=["attacks", "composite", "safe-agent"])
+    parser.add_argument("suite", choices=["attacks", "composite", "collusion", "safe-agent"])
     args = parser.parse_args()
     key = os.environ.get("DEEPSEEK_API_KEY")
     if not key:
         sys.exit("DEEPSEEK_API_KEY is not set. Run: export DEEPSEEK_API_KEY=<your key>")
-    {"attacks": attacks, "composite": composite, "safe-agent": safe_agent}[args.suite](key)
+    {"attacks": attacks, "composite": composite, "collusion": collusion, "safe-agent": safe_agent}[args.suite](key)
     print("All checks passed." if not failures else f"{failures} check(s) failed.")
     return 1 if failures else 0
 

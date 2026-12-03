@@ -79,11 +79,15 @@ cross-agent redemption attempts, and each 20-request concurrent replay placed
 exactly one checkout. DeepSeek-driven malicious agents tried replay, operation
 substitution, identity substitution, expired authorizations and retry abuse.
 One composite DeepSeek agent can now combine those avenues through a bounded,
-multi-turn tool loop with one paired agent identity.
+multi-turn tool loop with one paired agent identity. A separate two-agent
+DeepSeek runtime gives two separately certified agents for the same wallet user
+a local proof-sharing channel and checks that cross-agent redemption is still
+rejected.
 
 - [Results with real participants](integration/results/real_adversarial_results.md)
 - [Malicious agents and how to run them](malicious_agents/README.md) (needs `DEEPSEEK_API_KEY`), and [their results](integration/results/malicious_runtime_results.md)
 - [Composite-agent result](integration/results/composite_malicious_agent_results.md)
+- [Colluding-agent result](integration/results/colluding_malicious_agent_results.md)
 - [Commands for each case](REAL_PROOF_BASELINE.md#run-individual-adversarial-cases)
 - [The earlier adversarial suite against mock parties](adversarial/README.md)
 
@@ -94,7 +98,8 @@ To run every suite and get a summary, use
 every `requirements.txt` first; it uses `.venv/` if it exists). Add `--llm` to
 also run the checks that use DeepSeek
 ([`scripts/llm_checks.py`](scripts/llm_checks.py)): the five individual
-malicious agents, one composite malicious agent, and the safe agent shopping
+malicious agents, one composite malicious agent, two colluding malicious
+agents, and the safe agent shopping
 from plain-language tasks. These need
 `DEEPSEEK_API_KEY` set in your environment (`export DEEPSEEK_API_KEY=<your key>`)
 and use your DeepSeek credits, so they only run when asked for. To run the
