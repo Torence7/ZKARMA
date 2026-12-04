@@ -1,0 +1,42 @@
+{
+  "n": 30,
+  "proved": 30,
+  "website_accepted": 30,
+  "rejected_for_other_nonce": 30,
+  "timings_ms": {
+    "issue_ms": {
+      "median": 0.46,
+      "p95": 0.51,
+      "min": 0.29,
+      "max": 0.57
+    },
+    "device_sign_ms": {
+      "median": 0.06,
+      "p95": 0.07,
+      "min": 0.05,
+      "max": 0.07
+    },
+    "prove_ms": {
+      "median": 298.09,
+      "p95": 308.98,
+      "min": 294.85,
+      "max": 345.03
+    },
+    "website_verify_ms": {
+      "median": 135.03,
+      "p95": 142.32,
+      "min": 133.33,
+      "max": 142.82
+    }
+  },
+  "proof_bytes": {
+    "median": 360452.0,
+    "p95": 361044,
+    "min": 359028,
+    "max": 361204
+  },
+  "mdoc_bytes": 1451,
+  "issuer_signed_bytes": 1684,
+  "machine": "arm64 arm",
+  "note": "prove_ms is zkage's own timer; website_verify_ms includes the subprocess"
+}
