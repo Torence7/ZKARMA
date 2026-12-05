@@ -73,9 +73,12 @@ run "agent"                      python -m pytest -q agent   # from the root: ag
 run "pki"                        bash -c 'cd pki && python -m pytest -q'
 run "website"                    python -m unittest discover -s website/tests
 run "adversarial (mock parties)" python -m pytest -q tests
-run "integration (stand-in proofs)" python -m pytest -q integration --ignore=integration/test_real_baseline.py
+run "malicious agents (offline)"  python -m pytest -q malicious_agents
+run "integration (stand-in proofs)" python -m pytest -q integration --ignore=integration/test_real_baseline.py \
+                                    --ignore=integration/test_real_malicious_labs.py
 
-# test_real_baseline.py needs real proofs, so it only runs in this pass.
+# test_real_baseline.py and test_real_malicious_labs.py need real proofs, so
+# they only run in this pass.
 ZKAGE="${ZKAGE_BIN:-zk/target/release/zkage}"
 CIRCUITS="${ZKAGE_CIRCUITS:-zk/circuits-1attr.bin}"
 if [[ -x "$ZKAGE" && -f "$CIRCUITS" ]]; then
