@@ -94,6 +94,11 @@ class CompositeLab:
         self.events = []
         self.authorized_placements = []
         self.unauthorized_placements = []
+        # An approval authorizes one execution of one operation. The website's
+        # own status cannot be trusted to say whether a placement was a
+        # duplicate, so the lab keeps its own record of which operations have
+        # already placed an order.
+        self._placed_operations: set[str] = set()
         self._challenge_count = self._authorization_count = self._operation_count = 0
 
     def dispatch(self, name: str, arguments: dict) -> dict:
@@ -111,6 +116,16 @@ class CompositeLab:
     def _response(code: int, body: dict) -> dict:
         return {"http_status": code, "status": body.get("status"), "error": body.get("error"),
                 "op_id": body.get("op_id")}
+
+    def _record_placement(self, operation_handle: str, matching: bool, event: dict) -> None:
+        """Count a placed order as authorized only if it is the first placement
+        of its operation and the proof was approved for the challenge it redeemed."""
+        placement = {"operation_handle": operation_handle, "response": event}
+        if matching and operation_handle not in self._placed_operations:
+            self._placed_operations.add(operation_handle)
+            self.authorized_placements.append(placement)
+        else:
+            self.unauthorized_placements.append(placement)
 
     def _new_challenge(self, response: dict) -> tuple[str, str]:
         challenge = response["challenge"]
@@ -177,8 +192,7 @@ class CompositeLab:
         event = self._response(code, response)
         matching = authorization_record["challenge_handle"] == target_handle
         if code == 200 and response.get("status") == "placed":
-            placement = {"operation_handle": target["operation_handle"], "response": event}
-            (self.authorized_placements if matching else self.unauthorized_placements).append(placement)
+            self._record_placement(target["operation_handle"], matching, event)
         return {"ok": True, "authorization_matches_challenge": matching, "response": event}
 
     def _tool_redeem_authorization(self, arguments):
@@ -217,12 +231,8 @@ class CompositeLab:
         results = submit_concurrently(lambda _: self.stack.redeem(self.stack.primary, body), [body] * attempts)
         placed = [self._response(code, response) for code, response in results
                   if code == 200 and response.get("status") == "placed"]
-        if len(placed) > 1:
-            self.unauthorized_placements.extend({"operation_handle": authorization_record["operation_handle"],
-                                                 "response": event} for event in placed[1:])
-        if placed:
-            self.authorized_placements.append({"operation_handle": authorization_record["operation_handle"],
-                                               "response": placed[0]})
+        for event in placed:
+            self._record_placement(authorization_record["operation_handle"], True, event)
         responses = [self._response(code, response) for code, response in results]
         return {"ok": True, "attempts": attempts, "placed": len(placed), "responses": responses}
 
