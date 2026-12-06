@@ -45,10 +45,11 @@ are merged there, and their test suites pass together.
 | [`zk/`](zk/)           | `zkage`, a CLI around Google's Longfellow ZK that proves and verifies mDL age claims |
 | [`spec/`](spec/)       | Shared message formats (operation, challenge, transcript, retry status) and test vectors |
 | [`integration/`](integration/) | Adapters that connect the PKI and mDLs to the other modules, plus end-to-end and attack tests |
-| [`malicious_agents/`](malicious_agents/) | Malicious agents driven by DeepSeek, each trying one attack against the real website and wallet |
+| [`malicious_agents/`](malicious_agents/) | Malicious agents driven by DeepSeek against the real website and wallet: five that each try one attack, a composite agent that chains them, and two colluding agents that share proofs |
 | [`adversarial/`](adversarial/), [`tests/`](tests/) | The earlier adversarial suite against mock parties and the real PKI |
 | [`REAL_PROOF_BASELINE.md`](REAL_PROOF_BASELINE.md) | How to set up and run the whole system with the PKI and real proofs |
 | [`ADOPTING_PKI.md`](ADOPTING_PKI.md) | How the PKI hooks were added to each module (already done on this branch) |
+| [`BENCHMARKS.md`](BENCHMARKS.md) | Performance (proposal §4.1): proving and verification times, end-to-end latency against a no-ZK baseline, proof size |
 | [`scripts/`](scripts/) | `demo.sh` (live demo), `run_tests.sh` (every test suite), `llm_checks.py` (DeepSeek checks), `live_retry_check.py` (retries end to end) |
 
 ## Two ways to run it
@@ -82,7 +83,9 @@ One composite DeepSeek agent can now combine those avenues through a bounded,
 multi-turn tool loop with one paired agent identity. A separate two-agent
 DeepSeek runtime gives two separately certified agents for the same wallet user
 a local proof-sharing channel and checks that cross-agent redemption is still
-rejected.
+rejected. Neither placed an unauthorized order, but the collusion run found
+that a refused cross-agent redemption uses up the rightful agent's nonce
+(gap 8 in [integration/README.md](integration/README.md#integration-gaps-found-need-a-team-decision)).
 
 - [Results with real participants](integration/results/real_adversarial_results.md)
 - [Malicious agents and how to run them](malicious_agents/README.md) (needs `DEEPSEEK_API_KEY`), and [their results](integration/results/malicious_runtime_results.md)
@@ -111,7 +114,9 @@ python -m pytest -q agent                            # from the root: agent/http
 (cd pki && python -m pytest -q)
 python -m pytest -q tests                            # earlier adversarial suite (mock parties)
 python -m unittest discover -s website/tests
+python -m pytest -q malicious_agents                 # composite and collusion labs, with a fake website and scripted model: no DeepSeek or zkage
 ZKARMA_PROOF=real python -m pytest -q integration    # needs zkage built, see zk/README.md; includes the real-participant attack tests
+                                                     # and the composite and collusion labs replayed without an LLM
 ```
 
 With the live demo running (`scripts/demo.sh start`), `scripts/demo.sh retry-check`
@@ -120,4 +125,4 @@ retries end to end: the wallet accepts only the website's genuine signed retry
 status, and the website refuses an order that already ran. Approve its three
 prompts in the wallet.
 
-Each directory's README has more detail.
+Performance numbers are in [BENCHMARKS.md](BENCHMARKS.md). Each directory's README has more detail.

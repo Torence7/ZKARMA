@@ -5,7 +5,7 @@
     python scripts/llm_checks.py collusion    # two agents sharing captured proof references
     python scripts/llm_checks.py safe-agent   # the safe agent shopping from plain-language tasks
 
-Both start their own website and wallet processes in PKI mode, with real
+Each starts its own website and wallet processes in PKI mode, with real
 Longfellow proofs (malicious_agents.runtime.RealParticipants), so nothing
 else needs to be running. They need zkage built and DEEPSEEK_API_KEY set.
 Exits 1 if any check fails.

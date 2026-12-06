@@ -150,7 +150,7 @@ stand-in. This is not extra protocol work. Tracing one purchase gives:
 | `POST /redeem` (website) | 1 |
 
 Only **3** are protocol messages. The other 25 are the agent polling the wallet
-while the proof is generated ([agent/runtime.py:188](../agent/runtime.py)). With
+while the proof is generated ([agent/runtime.py:188](agent/runtime.py)). With
 the stand-in proof the wallet answers on the first poll, so the count is 4. The
 protocol is unchanged; the counter just scales with how long proving takes.
 

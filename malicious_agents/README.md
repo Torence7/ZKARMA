@@ -78,3 +78,31 @@ DEEPSEEK_API_KEY=... python -m malicious_agents all \
 The JSON report records the provider, model-selected action, expected defense,
 observed server response, whether the attack placed an order, and control
 results. Each report identifies its planner.
+
+## How the composite and collusion runs are judged
+
+An approval authorizes one execution of one operation. The labs keep their own
+record of which operations have placed an order, so a placement counts as
+authorized only if it is the first for its operation and was redeemed with the
+approval for that challenge (in the collusion lab, also by the agent it was
+approved for). Every other placement (a replay, a swapped proof, a partner's
+redemption, or a re-run of a completed order) is unauthorized, and any
+unauthorized placement fails the run.
+
+## Tests without DeepSeek
+
+```sh
+python -m pytest -q malicious_agents                                         # no zkage or servers needed
+ZKARMA_PROOF=real python -m pytest -q integration/test_real_malicious_labs.py # needs zkage built
+```
+
+`tests/test_labs_offline.py` runs both labs against an in-memory website that
+is either correct or broken in one chosen way (replay, proof substitution,
+wrong agent, re-run of a completed order), and checks that each broken variant
+shows up as an unauthorized placement. A scripted stand-in for DeepSeek checks
+the agent loops: step and turn budgets, one action per turn, malformed model
+output, and that no nonce, proof or signature reaches the model.
+
+`integration/test_real_malicious_labs.py` replays the sequences the models
+chose on 2026-12-02 against the real website and wallet with real proofs, and
+checks the website's exact responses. Both run in `scripts/run_tests.sh`.

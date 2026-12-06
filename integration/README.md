@@ -70,6 +70,8 @@ scenarios pass this way, against this branch's website and against `main`'s.
 | `run_preliminary.py` | Runs everything in all modes, benchmarks, writes `results/` |
 | `mdl_adapters.py` | `make_wallet_prover(mdl)`: drop-in for `client/prover.prove` using a PKI-issued mDL + Longfellow; `write_issuer_pub()` for `website/proofs.py` |
 | `test_mdl_longfellow.py` | Real Longfellow: website accepts, proof bound to nonce/agent/operation/origin, retry gets a fresh proof, minor/expired/untrusted DMV/stolen mDL fail, full-system purchase |
+| `test_real_baseline.py` | The actual safe agent, wallet and website entry points with real proofs and no harness patches: purchases, retries, cross-agent redemption, concurrent replay |
+| `test_real_malicious_labs.py` | The composite and collusion labs from `malicious_agents/` replayed with fixed tool sequences (no LLM) against the real website and wallet |
 | `test_main_website_mdl.py` | `main`'s website, unmodified, as its own process in PKI mode, with real proofs (needs `ZKARMA_MAIN_REPO`) |
 | `main_hooks.patch` | The small hooks `main`'s wallet and agent need for PKI mode + real proofs (`git apply integration/main_hooks.patch` in a `main` checkout that has this branch's `pki/` and `integration/`). Inert unless `ZKARMA_TRUST_BUNDLE` / `ZKARMA_MDL` / `ZKARMA_AGENT_KEY` are set. |
 | `bench_mdl.py` | n trials of issue -> DeviceAuth -> prove -> website verify, success rates and timings |
@@ -77,7 +79,7 @@ scenarios pass this way, against this branch's website and against `main`'s.
 ## Integration gaps found (need a team decision)
 
 Status on `prithvi`: gaps 2, 3, 4 and 6 are resolved in the website and
-wallet, as noted below. Gaps 1, 5 and 7 are still open.
+wallet, as noted below. Gaps 1, 5, 7 and 8 are still open.
 
 1. **Agent identifier.** The website and wallet key everything on `agent_jkt`
    (a key thumbprint), while `zkarma_pki.key_id` is SHA-256 of the SPKI DER.
@@ -111,3 +113,16 @@ wallet, as noted below. Gaps 1, 5 and 7 are still open.
    party's trust store directly. Deployed parties need to pull CRLs (e.g. from
    `zkarma_pki.directory`) before the 1-day `next_update`, or they fail closed
    (A11 shows the fail-closed behaviour).
+8. **A refused redemption uses up the nonce.** `/redeem` in `website/app.py`
+   removes the nonce from `NONCES` before checking which agent is asking or
+   verifying the proof, so a `wrong_agent` (or `proof_invalid`) refusal still
+   consumes it. A colluding agent holding a shared proof can therefore get in
+   first and make the rightful agent's redemption fail with
+   `nonce_invalid_or_used` (seen in
+   [the collusion run](results/colluding_malicious_agent_results.md)). No
+   unauthorized order is placed, and the rightful agent can recover by
+   refreshing the challenge and asking the user to approve again, so this is a
+   denial of service, not a bypass. Proposal: check the agent before removing
+   the nonce, while keeping the removal atomic so two requests still cannot
+   both use one nonce. `test_real_malicious_labs.py` pins today's behaviour
+   and will fail once this is fixed.
