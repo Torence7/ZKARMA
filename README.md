@@ -50,6 +50,7 @@ are merged there, and their test suites pass together.
 | [`REAL_PROOF_BASELINE.md`](REAL_PROOF_BASELINE.md) | How to set up and run the whole system with the PKI and real proofs |
 | [`ADOPTING_PKI.md`](ADOPTING_PKI.md) | How the PKI hooks were added to each module (already done on this branch) |
 | [`BENCHMARKS.md`](BENCHMARKS.md) | Performance (proposal §4.1): proving and verification times, end-to-end latency against a no-ZK baseline, proof size |
+| [`benchmark_analysis.md`](benchmark_analysis.md) | Summary of every performance and security result so far, with all the tables and the caveats that still apply |
 | [`scripts/`](scripts/) | `demo.sh` (live demo), `run_tests.sh` (every test suite), `llm_checks.py` (DeepSeek checks), `live_retry_check.py` (retries end to end) |
 
 ## Two ways to run it
@@ -88,6 +89,7 @@ refused cross-agent redemption used up the rightful agent's nonce, a denial of
 service that is now fixed
 (gap 8 in [integration/README.md](integration/README.md#integration-gaps-found-need-a-team-decision)).
 
+- [All results in one place, with tables](benchmark_analysis.md)
 - [Results with real participants](integration/results/real_adversarial_results.md)
 - [Malicious agents and how to run them](malicious_agents/README.md) (needs `DEEPSEEK_API_KEY`), and [their results](integration/results/malicious_runtime_results.md)
 - [Composite-agent result](integration/results/composite_malicious_agent_results.md)
@@ -126,4 +128,4 @@ retries end to end: the wallet accepts only the website's genuine signed retry
 status, and the website refuses an order that already ran. Approve its three
 prompts in the wallet.
 
-Performance numbers are in [BENCHMARKS.md](BENCHMARKS.md). Each directory's README has more detail.
+Performance numbers are in [BENCHMARKS.md](BENCHMARKS.md), and every performance and security result is summarized in [benchmark_analysis.md](benchmark_analysis.md). Each directory's README has more detail.
