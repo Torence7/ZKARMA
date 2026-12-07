@@ -48,7 +48,8 @@ def main():
     op = {"v": "zkarma-op-1", "site": "http://127.0.0.1:5050", "action": "checkout", "op_id": "a" * 32,
           "item_id": "wine-001", "item_name": "Red wine, 750 ml", "quantity": 1,
           "amount_cents": 1999, "currency": "USD"}
-    t = {"issue_ms": [], "device_sign_ms": [], "prove_ms": [], "website_verify_ms": []}
+    t = {"issue_ms": [], "device_sign_ms": [], "prove_ms": [], "prove_wall_ms": [],
+         "website_verify_ms": []}
     sizes, ok_prove, ok_verify, wrong_nonce_rejected = [], 0, 0, 0
     import secrets
     for _ in range(a.n):
@@ -61,12 +62,15 @@ def main():
         mdoc = mdl.present(tr)
         t["device_sign_ms"].append((time.perf_counter() - s) * 1000)
         c = mdl.issuer_coords()
+        s = time.perf_counter()
         try:
             proof, m = zkage.prove(mdoc, c["issuer_pkx"], c["issuer_pky"], tr, now, CLAIMS["age_over_18"])
         except zkage.ZkageError:
             continue
+        prove_wall = (time.perf_counter() - s) * 1000
         ok_prove += 1
         t["prove_ms"].append(m["prove_ms"])
+        t["prove_wall_ms"].append(prove_wall)
         sizes.append(m["proof_bytes"])
         s = time.perf_counter()
         ok_verify += website_proofs.verify(proof, tr, now)
@@ -79,7 +83,9 @@ def main():
            "proof_bytes": med(sizes) if sizes else None,
            "mdoc_bytes": len(mdoc), "issuer_signed_bytes": len(mdl.issuer_signed),
            "machine": f"{platform.machine()} {platform.processor() or ''}".strip(),
-           "note": "prove_ms is zkage's own timer; website_verify_ms includes the subprocess"}
+           "note": "prove_ms is zkage's internal timer and excludes the process spawn. "
+                   "prove_wall_ms and website_verify_ms are both wall clock around the "
+                   "subprocess, so those two are the pair to compare and to publish."}
     print(json.dumps(res, indent=2))
     if a.json:
         Path(a.json).write_text(json.dumps(res, indent=2))

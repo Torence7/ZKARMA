@@ -1,0 +1,48 @@
+{
+  "n": 200,
+  "proved": 200,
+  "website_accepted": 200,
+  "rejected_for_other_nonce": 200,
+  "timings_ms": {
+    "issue_ms": {
+      "median": 0.42,
+      "p95": 0.5,
+      "min": 0.34,
+      "max": 1.04
+    },
+    "device_sign_ms": {
+      "median": 0.07,
+      "p95": 0.07,
+      "min": 0.05,
+      "max": 0.09
+    },
+    "prove_ms": {
+      "median": 287.65,
+      "p95": 313.77,
+      "min": 275.23,
+      "max": 467.09
+    },
+    "prove_wall_ms": {
+      "median": 294.5,
+      "p95": 321.6,
+      "min": 281.49,
+      "max": 481.6
+    },
+    "website_verify_ms": {
+      "median": 129.98,
+      "p95": 141.42,
+      "min": 125.93,
+      "max": 287.01
+    }
+  },
+  "proof_bytes": {
+    "median": 360532.0,
+    "p95": 361364,
+    "min": 358996,
+    "max": 361556
+  },
+  "mdoc_bytes": 1450,
+  "issuer_signed_bytes": 1683,
+  "machine": "arm64 arm",
+  "note": "prove_ms is zkage's internal timer and excludes the process spawn. prove_wall_ms and website_verify_ms are both wall clock around the subprocess, so those two are the pair to compare and to publish."
+}
