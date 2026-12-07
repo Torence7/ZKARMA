@@ -134,6 +134,13 @@ class PKIMode(unittest.TestCase):
         ch = self.call("/checkout", WINE).json["challenge"]
         r = self.call("/redeem", {"nonce": ch["nonce"], "proof": "x"}, agent=self.a2)
         self.assertEqual((r.status_code, r.json["error"]), (403, "wrong_agent"))
+        # The refusal leaves the nonce for agent-1 (gap 8)...
+        with patch.object(website.proofs, "verify", return_value=True):
+            r = self.call("/redeem", {"nonce": ch["nonce"], "proof": "a-real-proof"})
+        self.assertEqual((r.status_code, r.json["status"]), (200, "placed"))
+        # ...and once used, it's gone for everyone.
+        r = self.call("/redeem", {"nonce": ch["nonce"], "proof": "x"}, agent=self.a2)
+        self.assertEqual((r.status_code, r.json["error"]), (403, "nonce_invalid_or_used"))
 
     def test_revoked_agent_is_refused_while_running(self):
         agent = self.pki.issue(Role.AGENT, "agent-revoked")

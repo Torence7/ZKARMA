@@ -174,6 +174,9 @@ class Binding(FlowBase):
         _, answer = self.ask("a1", ch)
         r = self.redeem("a2", answer)
         self.assertEqual((r.status_code, r.get_json()), (403, {"error": "wrong_agent"}))
+        # The refusal doesn't use up a1's nonce (gap 8), so a1's redemption still works.
+        r = self.redeem("a1", answer)
+        self.assertEqual((r.status_code, r.get_json()["status"]), (200, "placed"))
 
     def test_agent_asks_wallet_with_another_agents_challenge(self):
         ch = self.checkout("a1")

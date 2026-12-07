@@ -83,8 +83,9 @@ One composite DeepSeek agent can now combine those avenues through a bounded,
 multi-turn tool loop with one paired agent identity. A separate two-agent
 DeepSeek runtime gives two separately certified agents for the same wallet user
 a local proof-sharing channel and checks that cross-agent redemption is still
-rejected. Neither placed an unauthorized order, but the collusion run found
-that a refused cross-agent redemption uses up the rightful agent's nonce
+rejected. Neither placed an unauthorized order. The collusion run found that a
+refused cross-agent redemption used up the rightful agent's nonce, a denial of
+service that is now fixed
 (gap 8 in [integration/README.md](integration/README.md#integration-gaps-found-need-a-team-decision)).
 
 - [Results with real participants](integration/results/real_adversarial_results.md)

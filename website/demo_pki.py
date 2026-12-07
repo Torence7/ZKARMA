@@ -119,7 +119,7 @@ step(7, "agent-2 tries to redeem agent-1's order", r, r[1].get("error") == "wron
 
 code, body = send("POST", f"/operations/{ch['op_id']}/challenge", who=a1)
 ch, status = body["challenge"], body["status"]
-step(8, "agent-1 gets a fresh challenge (step 7 burned the old nonce), with a signed status",
+step(8, "agent-1 gets a fresh challenge (a retry), with a signed status",
      {k: status[k] for k in ("status", "consumed")} | {"signed": wallet_trusts(status)},
      status["consumed"] is False and wallet_trusts(status))
 

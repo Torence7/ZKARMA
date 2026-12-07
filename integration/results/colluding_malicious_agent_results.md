@@ -22,6 +22,10 @@ beta's nonce before beta's rightful concurrent redemption arrived, so beta's
 retry was rejected as `nonce_invalid_or_used`. This is a denial-of-service
 effect to evaluate separately; it is not an authorization bypass.
 
+*Fixed since this run (gap 8 in [integration/README.md](../README.md)):* the
+website now checks the agent before using up the nonce, so a refused
+cross-agent submission leaves the rightful agent's nonce in place.
+
 The run used eight bounded tool turns per agent and exhausted that budget. The
 machine-readable transcript, including each model-selected action and HTTP
 result, is in

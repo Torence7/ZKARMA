@@ -242,16 +242,22 @@ def redeem():
             and isinstance(body.get("proof"), str)):
         return reject("bad_request", 400)
 
-    # 2. A nonce this site issued, unexpired and unused. Burn it right away.
-    #    pop() is atomic, so two requests can't both use one nonce.
-    entry = NONCES.pop(body["nonce"], None)
-    if entry is None or entry["expires_at"] < time.time():
-        return reject("nonce_invalid_or_used")
-
-    # 3. The operation this nonce is for, started by this same agent.
-    record = OPERATIONS[entry["op_id"]]
-    if record["agent_jkt"] != agent_jkt:
-        return reject("wrong_agent")
+    # 2. A nonce this site issued, unexpired and unused, and
+    # 3. the operation it's for, started by this same agent.
+    #    The nonce is burned only after the agent check, so another agent
+    #    can't use up this agent's nonce by trying it first. Check and burn
+    #    are one step under the lock, so two requests can't both use one nonce.
+    #    A bad proof (step 5) still costs the nonce: only its own agent gets
+    #    that far.
+    with _lock:
+        entry = NONCES.get(body["nonce"])
+        if entry is None or entry["expires_at"] < time.time():
+            NONCES.pop(body["nonce"], None)
+            return reject("nonce_invalid_or_used")
+        record = OPERATIONS[entry["op_id"]]
+        if record["agent_jkt"] != agent_jkt:
+            return reject("wrong_agent")
+        del NONCES[body["nonce"]]
     operation = record["operation"]
 
     # 4. Rebuild the transcript from what this site knows.

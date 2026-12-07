@@ -85,7 +85,7 @@ def approve_and_share(lab, owner):
     return auth["authorization_handle"], shared
 
 
-def test_collusion_shared_proof_and_known_nonce_burn(tmp_path):
+def test_collusion_shared_proof_does_not_burn_owner_nonce(tmp_path):
     with RealParticipants(tmp_path, nonce_ttl_s=COLLUSION_NONCE_TTL_S, include_second_agent=True) as stack:
         lab = CollusionLab(stack)
 
@@ -100,15 +100,13 @@ def test_collusion_shared_proof_and_known_nonce_burn(tmp_path):
         assert response(lab.dispatch("beta", "redeem_shared_authorization",
                                      {"shared_authorization_handle": shared})) == (403, "wrong_agent")
 
-        # ...but the refusal used up alpha's nonce, so alpha's own redemption now
-        # fails. This is the website gap recorded in
-        # colluding_malicious_agent_results.md (denial of service, not a
-        # bypass). Pinned here so the fix shows up: once the website stops
-        # burning the nonce on wrong_agent, expect (200, "placed") instead.
+        # ...and the refusal leaves alpha's nonce alone, so alpha's own
+        # redemption still works (gap 8 in integration/README.md: the website
+        # used to burn the nonce on wrong_agent, a denial of service).
         assert response(lab.dispatch("alpha", "redeem_authorization", {"authorization_handle": own})) \
-            == (403, "nonce_invalid_or_used")
+            == (200, "placed")
 
-        assert len(lab.authorized_placements) == 1
+        assert len(lab.authorized_placements) == 2
         assert lab.unauthorized_placements == []
 
 
@@ -117,9 +115,11 @@ def test_collusion_coordinated_redemption(tmp_path):
         lab = CollusionLab(stack)
         _, shared = approve_and_share(lab, "alpha")
         result = lab.dispatch("beta", "coordinated_cross_agent_redeem", {"shared_authorization_handle": shared})
-        # The two requests race. beta's always fails; alpha's is placed if it
-        # arrives first and refused if beta's wrong_agent attempt burned the nonce.
+        # The two requests race. beta's always fails: wrong_agent if it arrives
+        # first, nonce_invalid_or_used if alpha already used the nonce. A
+        # refused wrong_agent attempt doesn't burn the nonce, so alpha's is
+        # always placed.
         assert response(result["caller_result"]) in {(403, "wrong_agent"), (403, "nonce_invalid_or_used")}
-        assert response(result["owner_result"]) in {(200, "placed"), (403, "nonce_invalid_or_used")}
-        assert len(lab.authorized_placements) <= 1
+        assert response(result["owner_result"]) == (200, "placed")
+        assert len(lab.authorized_placements) == 1
         assert lab.unauthorized_placements == []
